@@ -1,7 +1,7 @@
 module network
 
 import time
-import x.json2
+import json2
 import crypto.ecdsa
 import crypto.md5
 import encoding.base64
@@ -125,6 +125,7 @@ fn (mut h Handshake) network_settings(cfg LoginConfig) ! {
 			h.conn.write(&packets.NetworkSettingsPacket{
 				compression_threshold: u16(cfg.compression_threshold)
 				compression_algorithm: .z_lib
+				sctp_recovery_profile: .default
 			})!
 			h.conn.enable_compression(cfg.compression_threshold)
 			return
