@@ -65,9 +65,9 @@ fn release_free_heap() {
 	C.GC_gcollect_and_unmap()
 }
 
-fn C.GC_get_heap_size() usize
+fn C.GC_get_heap_size() uint
 
-fn C.GC_get_free_bytes() usize
+fn C.GC_get_free_bytes() uint
 
 // heap_summary reports the collector's mapped and live sizes, for the debug log
 // that follows a heap release.
@@ -185,9 +185,12 @@ pub fn new(opts Options) !&Server {
 		'Language': cfg.language
 	}))
 	log.info(lang.t('server.license'))
-	data := gamedata.load('data') or {
+	// V 0.5.3 miscompiles an or block that logs and then yields a struct here, so keep it an if
+	mut data := gamedata.GameData{}
+	if loaded := gamedata.load('data') {
+		data = loaded
+	} else {
 		log.warn('Failed to load game data from ./data: ${err}')
-		gamedata.GameData{}
 	}
 	log.debug('Loaded ${data.item_entries.len} items and ${data.creative_items.len} creative entries')
 	mut hub := session.new_hub(data, opts.hub_options)

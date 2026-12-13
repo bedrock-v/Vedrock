@@ -1,5 +1,5 @@
 name: Setup V
-description: Build the pinned V compiler (0.5.2 @ d1df2de, vc @ 7ba7d3e4) and install module dependencies
+description: Build the pinned V compiler (0.5.3 @ 8ae04cc, vc @ 34d104d0) and install module dependencies
 
 runs:
   using: composite
@@ -9,7 +9,7 @@ runs:
       uses: actions/cache@v4
       with:
         path: ~/vlang
-        key: vlang-d1df2de-7ba7d3e4-${{ runner.os }}
+        key: vlang-8ae04cc-34d104d0-${{ runner.os }}
 
     - name: Build pinned V
       if: steps.cache-v.outputs.cache-hit != 'true'
@@ -17,9 +17,9 @@ runs:
       run: |
         git clone --filter=blob:none https://github.com/vlang/v ~/vlang
         cd ~/vlang
-        git checkout d1df2de
+        git checkout 8ae04cc
         git clone --filter=blob:none https://github.com/vlang/vc vc
-        git -C vc checkout 7ba7d3e4
+        git -C vc checkout 34d104d0
         git clone --depth 1 --branch thirdparty-linux-amd64 https://github.com/vlang/tccbin thirdparty/tcc
         make local=1
 
