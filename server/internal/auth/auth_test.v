@@ -198,6 +198,33 @@ fn genuine_chain(k RootedChainKeys, name string, xuid string) ![]string {
 	]
 }
 
+fn test_chain_rejects_expired_token() {
+	mut keys := encryption.new_server_key_pair()!
+	defer {
+		keys.free()
+	}
+	spki := base64.encode(keys.public_key_der()!)
+	payload := '{"extraData":{"displayName":"Steve"},"identityPublicKey":"${spki}","exp":1000}'
+	token := make_token('{"alg":"ES384","x5u":"${spki}"}', payload, keys)!
+	if _ := verify_chain([token]) {
+		assert false
+	}
+}
+
+fn test_chain_rejects_too_many_tokens() {
+	mut keys := encryption.new_server_key_pair()!
+	defer {
+		keys.free()
+	}
+	spki := base64.encode(keys.public_key_der()!)
+	token := make_token('{"alg":"ES384","x5u":"${spki}"}', '{"identityPublicKey":"${spki}"}',
+		keys)!
+	chain := []string{len: max_chain_tokens + 1, init: token}
+	if _ := verify_chain(chain) {
+		assert false
+	}
+}
+
 fn test_rooted_chain_is_authenticated() {
 	mut k := new_rooted_chain_keys()!
 	defer {

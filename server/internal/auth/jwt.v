@@ -31,6 +31,10 @@ pub fn verify_jwt(token string, public_key_b64 string) !bool {
 	}
 	signing_input := '${parts[0]}.${parts[1]}'
 	raw_signature := b64url_decode(parts[2])!
+	// ES384 is always R||S at 48 bytes each
+	if raw_signature.len != 96 {
+		return false
+	}
 	der_signature := ecdsa_signature_to_der(raw_signature)!
 	public_key := encryption.p384_public_key_from_spki(base64.decode(public_key_b64))!
 	defer {

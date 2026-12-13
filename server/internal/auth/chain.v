@@ -1,6 +1,11 @@
 module auth
 
+import time
 import x.json2
+
+// vanilla sends at most three: the self-signed client token, Mojang's, and
+// the one naming the player
+const max_chain_tokens = 3
 
 pub const mojang_public_key = 'MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAECRXueJeTDqNRRgJi/vlRufByu/2G0i2Ebt6YMar5QX/R0DIIyrJMcUpruK4QveTfJSTp3Shlq4Gk34cD/4GUWwkv0DVuzeuB+tXija7HBxii03NHDbPAD0AKnLr2wdAp'
 
@@ -111,6 +116,12 @@ fn verify_chain(chain []string) !Identity {
 // or cut a genuine chain short so the self-signed first token's extraData is
 // the only one left.
 fn verify_chain_rooted_in(chain []string, anchor string) !Identity {
+	// every token costs a P-384 verify, so a padded chain is cut off before any
+	// of that work happens
+	if chain.len == 0 || chain.len > max_chain_tokens {
+		return error('login chain has ${chain.len} tokens, expected 1 to ${max_chain_tokens}')
+	}
+	now := time.now().unix()
 	first := decode_jwt(chain[0])!
 	if 'x5u' !in first.header {
 		return error('first chain token is missing x5u header')
@@ -131,6 +142,7 @@ fn verify_chain_rooted_in(chain []string, anchor string) !Identity {
 			authenticated = true
 		}
 		payload := decode_jwt(token)!.payload
+		check_token_lifetime(payload, now) or { return error('chain token ${i}: ${err}') }
 		if 'identityPublicKey' in payload {
 			next_key := (payload['identityPublicKey'] or { json2.Any('') }).str()
 			client_key = next_key
@@ -150,6 +162,22 @@ fn verify_chain_rooted_in(chain []string, anchor string) !Identity {
 		display_name:       map_string(extra, 'displayName')
 		xbox_authenticated: authenticated
 		client_public_key:  client_key
+	}
+}
+
+// check_token_lifetime enforces exp and nbf when a chain token carries them.
+// Mojang's tokens always do, which is what keeps a captured chain from being
+// replayable forever.
+fn check_token_lifetime(payload map[string]json2.Any, now i64) ! {
+	if exp := payload['exp'] {
+		if now > i64(exp.f64()) + clock_skew_secs {
+			return error('token has expired')
+		}
+	}
+	if nbf := payload['nbf'] {
+		if now < i64(nbf.f64()) - clock_skew_secs {
+			return error('token is not yet valid')
+		}
 	}
 }
 
