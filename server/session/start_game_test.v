@@ -57,7 +57,7 @@ fn test_resource_pack_stack_roundtrip() {
 			value: protocol.minecraft_version
 		}
 		experiments:           types.Experiments{}
-		include_editor_packs:  false
+		editor_pack_types:     .@none
 	})!
 	assert decoded.name() == 'ResourcePackStackPacket'
 }

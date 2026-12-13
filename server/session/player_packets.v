@@ -84,7 +84,6 @@ fn serialize_skin(sk skin.Skin) types.SerializedSkin {
 	}
 	return types.SerializedSkin{
 		skin_id:                         sk.id
-		play_fab_id:                     sk.play_fab_id
 		skin_resource_patch:             sk.model_config.encode()
 		skin_image_width:                u32(sk.width())
 		skin_image_height:               u32(sk.height())

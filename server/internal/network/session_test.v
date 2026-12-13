@@ -16,8 +16,8 @@ fn decode_through_pool(raw []u8, compression_enabled bool) ![]protocol.Packet {
 	return decoded
 }
 
-fn test_network_pool_is_locked_to_protocol_2192() {
-	assert int(protocol.protocol_id) == 2192
+fn test_network_pool_is_locked_to_protocol_2259() {
+	assert int(protocol.protocol_id) == 2259
 	assert protocol.minecraft_version == protocol.minecraft_version
 	mut pool := protocol.new_pool()
 	assert pool.get_packet_by_id(193) or { return }.name() == 'RequestNetworkSettingsPacket'
@@ -34,7 +34,7 @@ fn test_request_network_settings_through_batch() {
 	assert p.name() == 'RequestNetworkSettingsPacket'
 }
 
-fn test_selected_pool_decodes_2192_auth_input() {
+fn test_selected_pool_decodes_2259_auth_input() {
 	mut auth := &packets.PlayerAuthInputPacket{}
 	auth.player_rotation[0] = 12.5
 	auth.player_rotation[1] = 34.25
