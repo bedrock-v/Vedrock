@@ -36,8 +36,7 @@ mut:
 	// hand over.
 	pending []protocol.Packet
 	next    int
-	// dropped counts packets this server has no type for.
-	dropped int
+	drops   Drops
 	// reads counts the messages taken off the wire.
 	reads       int
 	compression bool
@@ -77,9 +76,9 @@ pub fn (mut c Conn) read() !protocol.Packet {
 
 // fill reads one message and decodes the packets in it.
 //
-// A packet this server has no type for is counted and skipped. A client sends
-// plenty the server doesn't implement and one of them is not a reason to
-// drop the connection.
+// A packet that can't be decoded is counted and skipped. A client sends plenty
+// the server doesn't implement and one of them isn't a reason to drop the
+// connection.
 fn (mut c Conn) fill() ! {
 	message := c.wire.read_message()!
 	c.reads++
@@ -89,10 +88,26 @@ fn (mut c Conn) fill() ! {
 	for b in batch {
 		mut r := serializer.new_reader(b)
 		p := c.pool.decode(mut r) or {
-			c.dropped++
+			c.count_undecoded(b)
 			continue
 		}
+		if r.remaining() > 0 {
+			c.drops.bytes_left[p.pid()]++
+		}
 		c.pending << p
+	}
+}
+
+fn (mut c Conn) count_undecoded(b []u8) {
+	mut r := serializer.new_reader(b)
+	header := protocol.read_packet_header(mut r) or {
+		c.drops.no_header++
+		return
+	}
+	if _ := c.pool.get_packet_by_id(header.pid) {
+		c.drops.malformed[header.pid]++
+	} else {
+		c.drops.unknown[header.pid]++
 	}
 }
 
@@ -134,9 +149,61 @@ pub fn (mut c Conn) buffered_amount() u64 {
 	return c.wire.buffered_amount()
 }
 
-// dropped is how many packets this server had no type for.
+// dropped is how many packets the client sent were skipped. Packets that
+// decoded with bytes left are handed over and not counted here.
 pub fn (mut c Conn) dropped() int {
-	return c.dropped
+	return c.drops.no_header + sum(c.drops.unknown) + sum(c.drops.malformed)
+}
+
+pub fn (mut c Conn) drops() Drops {
+	return c.drops
+}
+
+// Drops counts the packets of one connection that weren't decoded cleanly
+// by packet id.
+pub struct Drops {
+pub mut:
+	// no_header counts packets too short to name their id.
+	no_header int
+	// unknown are ids this server has no type for. The packet is skipped.
+	unknown map[u16]int
+	// malformed are packets of a known type that failed to decode. The packet
+	// is skipped.
+	malformed map[u16]int
+	// bytes_left are packets that decoded without using all their bytes. They
+	// are handed over but usually this means the server reads the packet in a
+	// different layout from the one the client writes.
+	bytes_left map[u16]int
+}
+
+// summary lists the counts as kind: idxcount, by id, or is empty when every
+// packet decoded cleanly.
+pub fn (d Drops) summary() string {
+	mut parts := []string{}
+	if d.no_header > 0 {
+		parts << 'no header: ${d.no_header}'
+	}
+	for kind, counts in {
+		'unknown':    d.unknown
+		'malformed':  d.malformed
+		'bytes left': d.bytes_left
+	} {
+		if counts.len == 0 {
+			continue
+		}
+		mut ids := counts.keys()
+		ids.sort()
+		parts << '${kind}: ' + ids.map('0x${it:x}×${counts[it]}').join(' ')
+	}
+	return parts.join('; ')
+}
+
+fn sum(counts map[u16]int) int {
+	mut total := 0
+	for _, n in counts {
+		total += n
+	}
+	return total
 }
 
 // reads is how many messages this connection has taken off the wire.

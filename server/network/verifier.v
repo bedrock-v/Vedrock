@@ -5,7 +5,7 @@ import net.http
 import os
 import sync
 import time
-import x.json2
+import json2
 import bedrock_v.protocol
 
 // multiplayer_audience is the audience Minecraft's authorization service issues
