@@ -117,9 +117,12 @@ pub fn (s &Session) encryption_enabled() bool {
 
 pub fn (mut s Session) read() ![]protocol.Packet {
 	mut raw := s.conn.read_packet()!
+	// bytes are charged before decrypt and inflate, so a peer over its byte
+	// budget can't make us do that work first
+	s.check_rate(raw.len, 0)!
 	raw = s.decrypt_frame(raw)!
 	batch := decode_batch(raw, s.compression_enabled)!
-	s.check_rate(raw.len, batch.len)!
+	s.check_rate(0, batch.len)!
 	if !s.logged_in {
 		s.prelogin_packets += batch.len
 		if s.prelogin_packets > max_prelogin_packets {

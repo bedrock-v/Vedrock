@@ -1,5 +1,6 @@
 module network
 
+import compress.deflate
 import bedrock_v.protocol.serializer
 
 fn test_batch_roundtrip_uncompressed() {
@@ -44,6 +45,16 @@ fn test_decode_rejects_unknown_compression_algorithm() {
 fn test_decode_rejects_oversized_compressed_payload() {
 	mut huge := []u8{len: max_compressed_batch + 1, init: u8(0x00)}
 	if _ := decode_batch(huge, false) {
+		assert false
+	}
+}
+
+fn test_decode_rejects_decompression_bomb() {
+	zeros := []u8{len: max_decompressed_batch + 1024}
+	mut payload := [compression_flate]
+	payload << deflate.compress_raw(zeros)!
+	assert payload.len < max_compressed_batch
+	if _ := decode_batch(payload, true) {
 		assert false
 	}
 }

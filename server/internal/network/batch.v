@@ -39,6 +39,30 @@ pub fn encode_batch(packets [][]u8, compression_enabled bool, threshold int) ![]
 	return out
 }
 
+// batch_body strips the compression marker and inflates. The packets are
+// cloned out of the result later, so it borrows payload instead of copying it.
+fn batch_body(payload []u8, compression_enabled bool) ![]u8 {
+	if !compression_enabled {
+		return payload
+	}
+	algorithm := payload[0]
+	return match algorithm {
+		compression_none {
+			payload[1..]
+		}
+		compression_flate {
+			// bounded, so a small flate bomb is cut off at the limit instead of
+			// inflating to gigabytes first
+			deflate.decompress_raw_bounded(payload[1..], max_decompressed_batch) or {
+				return error('decompressing batch: ${err}')
+			}.decoded
+		}
+		else {
+			error('unknown compression algorithm 0x${algorithm.hex()}')
+		}
+	}
+}
+
 pub fn decode_batch(payload []u8, compression_enabled bool) ![][]u8 {
 	if payload.len == 0 {
 		return error('empty batch payload')
@@ -46,24 +70,7 @@ pub fn decode_batch(payload []u8, compression_enabled bool) ![][]u8 {
 	if payload.len > max_compressed_batch {
 		return error('batch payload too large: ${payload.len} bytes')
 	}
-	mut batch := []u8{}
-	if !compression_enabled {
-		batch = payload.clone()
-	} else {
-		algorithm := payload[0]
-		rest := payload[1..]
-		batch = match algorithm {
-			compression_none { rest.clone() }
-			compression_flate { deflate.decompress(rest)! }
-			else { return error('unknown compression algorithm 0x${algorithm.hex()}') }
-		}
-	}
-	// Guard against decompression bombs - a small flate frame can inflate to
-	// gigabytes. We cannot cap the decompressor itself, so we reject after the
-	// fact before doing any parsing work.
-	if batch.len > max_decompressed_batch {
-		return error('decompressed batch too large: ${batch.len} bytes')
-	}
+	batch := batch_body(payload, compression_enabled)!
 	mut r := serializer.new_reader(batch)
 	mut packets := [][]u8{}
 	for r.remaining() > 0 {
