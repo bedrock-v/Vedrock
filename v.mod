@@ -1,8 +1,7 @@
 Module {
 	name: 'vedrock'
 	description: 'Lightweight Minecraft: Bedrock Edition server software in V'
-	version: '0.0.1-alpha4'
+	version: '0.2.0'
 	license: 'MIT'
-	dependencies: ['nepinhum.i18n', 'bedrock-v.protocol@v1.4.2',
-	               'bedrock-v.nethernet', 'leveldb']
+	dependencies: ['bedrock-v.protocol@1.4.3', 'bedrock-v.nethernet']
 }
