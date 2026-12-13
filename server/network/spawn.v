@@ -61,8 +61,7 @@ fn run_spawn_sequence(mut c Conn, data GameData, finished chan bool) !int {
 fn spawn_sequence(mut c Conn, data GameData) !int {
 	c.write_batch([
 		protocol.Packet(jigsaw_structure_data()),
-		// Empty: the client keeps its own copy of the vanilla shapes.
-		protocol.Packet(&packets.VoxelShapesPacket{}),
+		protocol.Packet(vanilla_voxel_shapes),
 		protocol.Packet(start_game_packet(data)),
 		protocol.Packet(&packets.ItemComponentPacket{}),
 		// The client resolves its own player against this list.
