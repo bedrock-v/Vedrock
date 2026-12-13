@@ -375,14 +375,53 @@ fn (mut s NetworkSession) handle_request_chunk_radius(p packets.RequestChunkRadi
 	s.conn.transport.send(&packets.PlayStatusPacket{
 		status: enums.PlayStatus.player_spawn
 	})!
-	spawn s.stream_spawn_chunks_background(radius)
+	s.queue_chunk_radius(radius, true)
 }
 
-fn (mut s NetworkSession) stream_spawn_chunks_background(radius int) {
+// queue_chunk_radius hands a radius request to this session's single chunk
+// radius worker. Only the newest request is kept, so a client spamming
+// RequestChunkRadius costs one thread and one stream, not one of each per packet.
+fn (mut s NetworkSession) queue_chunk_radius(radius int, initial bool) {
+	s.radius_queue_mutex.lock()
+	s.radius_queued = true
+	s.radius_queued_value = radius
+	s.radius_queued_initial = initial
+	if s.radius_worker_running {
+		s.radius_queue_mutex.unlock()
+		return
+	}
+	s.radius_worker_running = true
+	s.radius_queue_mutex.unlock()
+	spawn s.run_chunk_radius_worker()
+}
+
+fn (mut s NetworkSession) run_chunk_radius_worker() {
 	logger.name_thread('Chunk Stream/${s.player.identity.display_name}')
 	defer {
 		logger.unname_thread()
 	}
+	for {
+		s.radius_queue_mutex.lock()
+		if !s.radius_queued {
+			s.radius_worker_running = false
+			s.radius_queue_mutex.unlock()
+			return
+		}
+		radius := s.radius_queued_value
+		initial := s.radius_queued_initial
+		s.radius_queued = false
+		s.radius_queue_mutex.unlock()
+		if initial {
+			s.stream_spawn_chunks(radius)
+		} else {
+			s.handle_play_chunk_radius(packets.RequestChunkRadiusPacket{ chunk_radius: radius }) or {
+				s.log.warn('Failed to stream requested chunks to ${s.player.identity.display_name}: ${err}')
+			}
+		}
+	}
+}
+
+fn (mut s NetworkSession) stream_spawn_chunks(radius int) {
 	s.chunk_stream_mutex.lock()
 	defer {
 		s.chunk_stream_mutex.unlock()
@@ -400,17 +439,7 @@ fn should_stream_chunk_radius_async(state State, spawned bool) bool {
 }
 
 fn (mut s NetworkSession) handle_play_chunk_radius_async(p packets.RequestChunkRadiusPacket) {
-	spawn s.handle_play_chunk_radius_background(p)
-}
-
-fn (mut s NetworkSession) handle_play_chunk_radius_background(p packets.RequestChunkRadiusPacket) {
-	logger.name_thread('Chunk Stream/${s.player.identity.display_name}')
-	defer {
-		logger.unname_thread()
-	}
-	s.handle_play_chunk_radius(p) or {
-		s.log.warn('Failed to stream requested chunks to ${s.player.identity.display_name}: ${err}')
-	}
+	s.queue_chunk_radius(p.chunk_radius, false)
 }
 
 fn (mut s NetworkSession) handle_play_chunk_radius(p packets.RequestChunkRadiusPacket) ! {
@@ -989,6 +1018,17 @@ fn subchunk_height_map(height_map []int, abs_index int) (packets.HeightMapDataTy
 	return packets.HeightMapDataType.has_data, out
 }
 
+// The protocol only bounds the offset list by the packet size, which allows
+// hundreds of thousands. A full 32 chunk view is well under this.
+const max_subchunk_request_offsets = 4096
+
+// subchunk_column_in_range allows one column of slack past the view distance,
+// since the client can ask for a column just before our position update lands.
+fn subchunk_column_in_range(player_cx int, player_cz int, target_cx int, target_cz int, view_distance int) bool {
+	limit := view_distance + 1
+	return math.abs(target_cx - player_cx) <= limit && math.abs(target_cz - player_cz) <= limit
+}
+
 // handle_sub_chunk_request may run before outbound activation because
 // SubChunkRequestPacket is accepted in play state without requiring spawn.
 fn (mut s NetworkSession) handle_sub_chunk_request(p packets.SubChunkRequestPacket) ! {
@@ -1012,16 +1052,41 @@ fn (mut s NetworkSession) handle_sub_chunk_request(p packets.SubChunkRequestPack
 		return
 	}
 
+	if p.sub_chunk_pos_offsets.len > max_subchunk_request_offsets {
+		return error('sub chunk request for ${p.sub_chunk_pos_offsets.len} sub chunks exceeds the limit')
+	}
+	own := s.player.position()
+	player_cx := int(math.floor(f64(own.x))) >> 4
+	player_cz := int(math.floor(f64(own.z))) >> 4
 	mut entries := []packets.SubChunkDataEntry{cap: p.sub_chunk_pos_offsets.len}
 	mut height_cache := map[u64][]int{}
+	// the client lists a column's sections back to back, so keeping just the
+	// last column means one clone and override pass per column instead of per
+	// section, without holding every column of a wide request at once
+	mut last_column_key := u64(0)
+	mut has_last_column := false
+	mut chunk := world.Chunk{}
 	mut tile_sent_columns := map[u64]bool{}
 	for off in p.sub_chunk_pos_offsets {
 		target_cx := int(p.center_pos[0]) + int(off.offset_x)
 		target_cz := int(p.center_pos[2]) + int(off.offset_z)
 		abs_index := int(p.center_pos[1]) + int(off.offset_y)
-		mut chunk := s.generated_chunk(binding.world_runtime, target_cx, target_cz)
-		apply_overrides(mut chunk, wld, target_cx, target_cz)
+		// center_pos is client controlled, so without this a client could make
+		// us generate and save chunks anywhere in the world
+		if !subchunk_column_in_range(player_cx, player_cz, target_cx, target_cz, s.cfg.view_distance) {
+			entries << packets.SubChunkDataEntry{
+				sub_chunk_pos_offset:     off
+				sub_chunk_request_result: .level_chunk_doesnt_exist
+			}
+			continue
+		}
 		cache_key := worldrt.chunk_cache_key(target_cx, target_cz)
+		if !has_last_column || last_column_key != cache_key {
+			chunk = s.generated_chunk(binding.world_runtime, target_cx, target_cz)
+			apply_overrides(mut chunk, wld, target_cx, target_cz)
+			last_column_key = cache_key
+			has_last_column = true
+		}
 		if cache_key !in tile_sent_columns {
 			tile_sent_columns[cache_key] = true
 			for pkt in tile_data_packets(wld, target_cx, target_cz) {

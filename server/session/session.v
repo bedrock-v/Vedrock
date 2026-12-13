@@ -121,6 +121,12 @@ mut:
 	chunk_gen_mutex      &sync.Mutex = sync.new_mutex()
 	transfer_mutex       &sync.Mutex = sync.new_mutex()
 	cooldown_until       map[string]i64
+	// radius_* coalesce RequestChunkRadius into one worker, see queue_chunk_radius
+	radius_queue_mutex    &sync.Mutex = sync.new_mutex()
+	radius_worker_running bool
+	radius_queued         bool
+	radius_queued_value   int
+	radius_queued_initial bool
 pub mut:
 	log &logger.Logger = unsafe { nil }
 }
@@ -289,6 +295,7 @@ pub fn new(mut transport network.Transport, mut hub Hub, cfg conf.Config, log &l
 		sent_chunks:        map[u64]bool{}
 		chunk_stream_mutex: sync.new_mutex()
 		chunk_gen_mutex:    sync.new_mutex()
+		radius_queue_mutex: sync.new_mutex()
 		log:                log
 	}
 	s.player.sink = s

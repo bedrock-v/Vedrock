@@ -247,6 +247,13 @@ fn test_subchunk_height_map_reports_relative_height() {
 	assert data[15 * 16 + 15] == 3
 }
 
+fn test_subchunk_column_range_follows_view_distance() {
+	assert subchunk_column_in_range(0, 0, 9, -9, 8)
+	assert !subchunk_column_in_range(0, 0, 10, 0, 8)
+	assert !subchunk_column_in_range(5, 5, 5, -100000, 8)
+	assert subchunk_column_in_range(-3, 7, -3, 7, 1)
+}
+
 fn test_subchunk_height_map_reports_all_too_low() {
 	flat := world.FlatGenerator{}
 	chunk := flat.generate(0, 0)

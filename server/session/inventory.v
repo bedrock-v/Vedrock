@@ -282,11 +282,15 @@ fn (mut s NetworkSession) handle_mob_equipment(p packets.MobEquipmentPacket) ! {
 	if isnil(wr) {
 		return
 	}
+	// the item comes from our inventory, not the packet, or a client could show
+	// everyone any item with any NBT in its hand
+	held, held_net := s.inventory_stack_at(hotbar_slot)
 	if !wr.try_submit(PlayerMobEquipmentTask{
 		id:             s.actor_id()
 		hotbar_slot:    hotbar_slot
 		item:           model.ItemStackWrapper{
-			item_stack: protocol.item_stack_from_descriptor_v2(p.item)
+			stack_id:   held_net
+			item_stack: held
 		}
 		inventory_slot: int(p.slot)
 		window_id:      int(p.container_id)
