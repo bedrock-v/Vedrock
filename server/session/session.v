@@ -1,469 +1,263 @@
 module session
 
-import server.internal.network
+import math
+import sync.stdatomic
+import time
 import bedrock_v.protocol
-import bedrock_v.protocol.model
-import server.internal.logger
-import server.conf
-import server.world
-import server.world.db
-import server.player
-import server.cmd
-import server.entity
-import server.event
-import server.form
-import sync
-import server.worldrt
 import bedrock_v.protocol.packets
+import bedrock_v.protocol.types
+import server.network
+import server.world
 
-pub const players_dir = 'players'
-pub const player_eye_height = f32(1.62)
-pub const player_half_width = f32(0.3)
-pub const player_height = f32(1.8)
-
-pub enum State {
-	handshake
-	login
-	resource_packs
-	play
-	closed
+// Transport is one client's connection, framed into packets. A session reads
+// and writes packets through it and knows nothing about how they travel.
+pub interface Transport {
+mut:
+	read() !protocol.Packet
+	// write_batch sends packets in order as one message.
+	write_batch(ps []protocol.Packet) !
+	// buffered_amount is how many bytes written have not gone out yet.
+	buffered_amount() u64
+	close()
 }
 
-// BreakProgress tracks the one block a player is currently breaking, armed by
-// handle_start_break and advanced once per world tick by tick_breaking. It is
-// checked in break_block to reject a destroy action that arrives before the
-// block could actually have been mined.
-struct BreakProgress {
-	x            int
-	y            int
-	z            int
-	block_id     int
-	started_tick i64
-mut:
-	face      int
-	speed     f32
-	progress  f32
-	fx_ticker int
-}
+// chunks_per_tick is the most chunks sent to one client each tick.
+const chunks_per_tick = 4
 
-// NetworkSession contains per connection transport and threading state. It remains a public type only where required
-// across package boundaries; most of its methods stay private.
-//
-// External callers should interact with players through PlayerRef.
-@[heap]
-pub struct NetworkSession {
-mut:
-	// player holds the gamestate fields.
-	player &player.Player = unsafe { nil }
-	// conn owns the transport, the outbound queue and the writer thread. It
-	// holds no gameplay state, which is what lets the writer run while the
-	// world actor mutates this session's player.
-	conn     &Conn = &Conn{}
-	breaking ?BreakProgress
-	// breaking_mutex guards breaking, written by the session thread and
-	// advanced by the owning world thread once per tick.
-	breaking_mutex &sync.Mutex = sync.new_mutex()
-	hub            &Hub        = unsafe { nil }
-	cfg            conf.Config
-	world          &db.World       = unsafe { nil }
-	generator      world.Generator = world.VoidGenerator{}
-	// world_runtime is the mutation routing counterpart to world.
-	world_runtime &worldrt.WorldRuntime = unsafe { nil }
-	// world_epoch increments whenever the session changes runtime. World tasks
-	// capture it at submission and drop stale work after a world switch.
-	world_epoch i64
-	// world_mutex guards world/generator/world_runtime/world_epoch.
-	world_mutex &sync.Mutex = sync.new_mutex()
-	// wire_ids/wire_actors are this session's own numbering for the actors it
-	// has been shown in both directions. See wire_ids.v; they are touched
-	// from the world actor while it renders and from the session thread while
-	// it decodes. So they take a lock.
-	wire_ids                    map[u64]u64
-	wire_actors                 map[u64]u64
-	next_wire_id                u64         = self_entity_runtime_id
-	wire_id_mutex               &sync.Mutex = sync.new_mutex()
-	runtime_id                  u64
-	spawned                     bool
-	inv_opened                  bool
-	open_container              ?OpenContainer
-	open_container_slot_net_ids map[int]int
-	open_container_mutex        &sync.Mutex = sync.new_mutex()
-	crafting_slot_net_ids       map[int]int
-	crafting_workbench_open     bool
-	crafting_mutex              &sync.Mutex = sync.new_mutex()
-	// cursor_net_id tracks whatever the client holds on its cursor
-	// (FullContainerName.cursor_container)
-	cursor_net_id      int
-	cursor_mutex       &sync.Mutex = sync.new_mutex()
-	movement_mutex     &sync.Mutex = sync.new_mutex()
-	pending_movement   ?MovementSnapshot
-	movement_scheduled bool
-	// pending_teleport_ack is the position the server last told this client
-	// to snap to (see expect_teleport_ack in movement.v). Client reported
-	// movement is discarded until a report lands within
-	// teleport_ack_tolerance of it.
-	pending_teleport_ack ?model.Vector3
-	pending_radius       int
-	give_next_slot       int
-	next_form_id         int
-	pending_forms        map[int]form.Form
-	forms_mutex          &sync.Mutex = sync.new_mutex()
-	last_place_ms        i64
-	view_radius          int
-	last_chunk_x         int
-	last_chunk_z         int
-	sent_chunks          map[u64]bool
-	// Set when a claimed column was released without reaching the client, so
-	// the next movement re-sweeps even if the player never crosses into
-	// another column. Guarded by chunk_stream_mutex.
-	chunk_resend_pending bool
-	chunk_stream_mutex   &sync.Mutex = sync.new_mutex()
-	chunk_gen_mutex      &sync.Mutex = sync.new_mutex()
-	transfer_mutex       &sync.Mutex = sync.new_mutex()
-	cooldown_until       map[string]i64
-	// radius_* coalesce RequestChunkRadius into one worker, see queue_chunk_radius
-	radius_queue_mutex    &sync.Mutex = sync.new_mutex()
-	radius_worker_running bool
-	radius_queued         bool
-	radius_queued_value   int
-	radius_queued_initial bool
+// max_buffered is how many bytes may wait to go out to a client before
+// it is dropped.
+const max_buffered = u64(8 * 1024 * 1024)
+
+// Player is the entity a session controls. Like any entity, it belongs to a
+// world and is reached through that world's transaction.
+pub struct Player {
+	id_   u64
+	name_ string
 pub mut:
-	log &logger.Logger = unsafe { nil }
+	// position is where the player's feet are.
+	position [3]f32
+	// rotation is the pitch and the yaw.
+	rotation [2]f32
+	// moves counts the movement packets handled so far.
+	moves int
 }
 
-// handle replaces this player's event handler. Passing none of the events is
-// fine: embed player.NopHandler and define only what the caller cares about.
-pub fn (mut s NetworkSession) handle(h player.Handler) {
-	s.player.handle(h)
-}
-
-fn (s &NetworkSession) has_permission(name string) bool {
-	return s.player.has_permission(name)
-}
-
-// world_and_generator returns a consistent snapshot of the active world and
-// generator under world_mutex, so callers never observe a torn generator
-// interface value mid-swap.
-fn (s &NetworkSession) world_and_generator() (&db.World, world.Generator) {
-	mut m := s.world_mutex
-	m.lock()
-	defer {
-		m.unlock()
+// new_player builds the entity for a client that has logged in. Put it in a
+// world with Tx.add before anything can reach it.
+pub fn new_player(id u64, name string) &Player {
+	return &Player{
+		id_:   id
+		name_: name
 	}
-	return s.world, s.generator
 }
 
-// current_world returns the active world under world_mutex, so block writes
-// never race a concurrent world switch (see set_world_binding/change_world).
-fn (s &NetworkSession) current_world() &db.World {
-	mut m := s.world_mutex
-	m.lock()
-	defer {
-		m.unlock()
-	}
-	return s.world
+pub fn (p &Player) id() u64 {
+	return p.id_
 }
 
-// WorldBinding is a consistent snapshot of a session's world, generator,
-// runtime and epoch, preventing callers from observing fields from different
-// world switch states.
-struct WorldBinding {
-	world         &db.World
-	world_runtime &worldrt.WorldRuntime
-	generator     world.Generator
-	epoch         i64
+// name is what the player logged in as.
+pub fn (p &Player) name() string {
+	return p.name_
 }
 
-// set_world_binding bumps world_epoch only during change_world, between
-// deregistration from the old world and registration with the new one.
-// Direct test calls intentionally simulate a completed transfer.
-fn (mut s NetworkSession) set_world_binding(wr &worldrt.WorldRuntime, generator world.Generator) {
-	s.world_mutex.lock()
-	s.world_runtime = wr
-	s.world = wr.world
-	s.generator = generator
-	s.world_epoch++
-	s.world_mutex.unlock()
-	s.forget_wire_ids()
-}
-
-fn (s &NetworkSession) world_binding() WorldBinding {
-	mut m := s.world_mutex
-	m.lock()
-	defer {
-		m.unlock()
-	}
-	return WorldBinding{s.world, s.world_runtime, s.generator, s.world_epoch}
-}
-
-// current_world_runtime returns the runtime for the session's current world,
-// avoiding a second name based lookup through Hub.
-fn (mut s NetworkSession) current_world_runtime() &worldrt.WorldRuntime {
-	return s.world_binding().world_runtime
-}
-
-fn (s &NetworkSession) name() string {
-	return s.player.name()
-}
-
-fn (s &NetworkSession) is_player() bool {
-	return true
-}
-
-fn (s &NetworkSession) runtime_id() u64 {
-	return s.runtime_id
-}
-
-// actor_id names this session for as long as it stays in the world it is bound
-// to now. Work submitted with it stops resolving the moment the session changes
-// worlds which is the point: the runtime id alone would still find them in a
-// world the work was never meant for.
-fn (s &NetworkSession) actor_id() entity.ActorId {
-	return entity.new_actor_id(s.runtime_id, s.world_binding().epoch)
-}
-
-// is_spawned reports the session's own spawn flag to the player.Sink. The
-// field cannot serve as the method, the two are named apart.
-fn (s &NetworkSession) is_spawned() bool {
-	return s.spawned
-}
-
-fn (s &NetworkSession) is_dead() bool {
-	return s.player.is_dead()
-}
-
-// self_ref returns a stable pointer to this session for closure captures.
-// V closures capture struct receivers by value which would otherwise
-// create a stale snapshot instead of preserving NetworkSession identity.
+// Session runs one client: it reads that client's packets and handles them on
+// the world its player is in and every tick sends it the chunks it is due.
 //
-// NetworkSession is @[heap] and the returned pointer remains alive under
-// this project's default Boehm GC. See self_ref_test.v for the cross thread
-// lifetime regression test.
-fn (mut s NetworkSession) self_ref() &NetworkSession {
-	return unsafe { &s }
+// Two threads share it. The one calling run reads and handles packets. The
+// other ticks and is the only one that writes to the client.
+pub struct Session {
+mut:
+	transport Transport
+	handle    &world.Handle
+	player    world.Ref[Player]
+	// loader is what the player sees of its world. It is only touched inside
+	// a transaction on that world.
+	loader  &world.Loader
+	stopped &stdatomic.AtomicVal[bool] = stdatomic.new_atomic[bool](false)
 }
 
-// dimensions satisfies entity.Actor. Returns the player's dimensions.
-fn (s &NetworkSession) dimensions() entity.Dimensions {
-	return entity.Dimensions{
-		width:      player_half_width * 2
-		height:     player_height
-		eye_height: player_eye_height
+// ChunkView is what a tick found to send.
+struct ChunkView {
+	position [3]f32
+	radius   int
+	// radius_changed is set when the client has to be told its new radius.
+	radius_changed bool
+	// moved is set when the player is in another chunk than last tick.
+	moved  bool
+	chunks []world.LoadedChunk
+	// blocks changed in chunks the client already has. They go out after
+	// chunks which may be the ones they change.
+	blocks []world.BlockUpdate
+}
+
+// new_session builds a session for a player that is already in a world and was
+// given radius chunks of view when it spawned.
+pub fn new_session(mut t Transport, h &world.Handle, radius int) &Session {
+	return &Session{
+		transport: t
+		handle:    h
+		player:    world.ref[Player](h)
+		loader:    world.new_loader(radius)
 	}
 }
 
-// feet_position returns the player's feet position. Player positions are
-// stored at eye level, so this subtracts eye_height; entity positions
-// already represent their feet.
-fn (s &NetworkSession) feet_position() model.Vector3 {
-	p := s.current_position()
-	return model.Vector3{p.x, p.y - player_eye_height, p.z}
+// run reads and handles packets until the transport runs out of them. Each
+// packet is handled before the next is read, which keeps them in the order the
+// client sent them. The chunks the player sees are let go when it returns.
+pub fn (mut s Session) run() {
+	ticker := spawn s.tick_loop()
+	for {
+		p := s.transport.read() or { break }
+		s.handle_packet(p) or { continue }
+	}
+	s.stopped.store(true)
+	ticker.wait()
+	mut loader := s.loader
+	world.call_ref[Player, bool](s.player, 'session.close', fn [mut loader] (mut tx world.Tx, e &Player) !bool {
+		loader.close(mut tx)
+		return true
+	}) or {}
 }
 
-fn (mut s NetworkSession) find_player(name string) ?cmd.Sender {
-	target := s.hub.session_by_name(name) or { return none }
-	return target
-}
-
-pub fn new(mut transport network.Transport, mut hub Hub, cfg conf.Config, log &logger.Logger) &NetworkSession {
-	mut generator := world.new_generator(cfg.generator)
-	spawn_runtime := hub.default_world_runtime() or { unsafe { nil } }
-	spawn_world := if !isnil(spawn_runtime) {
-		spawn_runtime.world
-	} else {
-		&db.World(unsafe { nil })
-	}
-	if !isnil(spawn_world) {
-		generator = spawn_world.make_generator(hub.build_generator(spawn_world))
-	}
-	mut p := player.new_player()
-	p.handle(hub.player_handler)
-	spawn_point := generator.spawn_point()
-	p.reset_position(model.Vector3{f32(spawn_point.x), f32(spawn_point.y) + player_eye_height, f32(spawn_point.z)})
-	mut s := &NetworkSession{
-		player:             p
-		conn:               &Conn{
-			transport: transport
-			bootstrap: true
+// tick_loop sends the player its chunks every tick until the session stops. A
+// client that can't be sent to is dropped which ends the read run is on.
+fn (mut s Session) tick_loop() {
+	for !s.stopped.load() {
+		time.sleep(world.tick_interval)
+		s.send_chunks() or {
+			// TODO : again logger thing! (I'm stating them, so it will be easy to search & replace with logger one)
+			eprintln('vedrock: dropping player ${s.handle.id()}: ${err}')
+			s.transport.close()
+			return
 		}
-		hub:                hub
-		cfg:                cfg
-		world:              spawn_world
-		world_runtime:      spawn_runtime
-		generator:          generator
-		runtime_id:         hub.allocate_runtime_id()
-		sent_chunks:        map[u64]bool{}
-		chunk_stream_mutex: sync.new_mutex()
-		chunk_gen_mutex:    sync.new_mutex()
-		radius_queue_mutex: sync.new_mutex()
-		log:                log
 	}
-	s.player.sink = s
-	s.player.runtime_id = s.runtime_id
-	return s
 }
 
-// A read error or a is_connection_closed write error both mean the
-// connection is already gone, so handle_loop aborts outbound delivery
-// immediately instead of trying to drain it gracefully.
-pub fn (mut s NetworkSession) handle_loop() {
-	for s.conn.state != .closed {
-		batch := s.conn.transport.read() or {
-			s.log.info('Connection ${s.conn.transport.remote_addr()} closed')
-			s.log.debug('Connection ${s.conn.transport.remote_addr()} ended: ${err}')
-			s.abort_outbound()
-			break
+// send_chunks moves the player's loader to where the player is and sends what
+// that brought into view, a few chunks at a time.
+fn (mut s Session) send_chunks() ! {
+	mut loader := s.loader
+	view := world.call_ref[Player, ChunkView](s.player, 'session.chunks', fn [mut loader] (mut tx world.Tx, e &Player) !ChunkView {
+		moved := loader.move(mut tx, e.position[0], e.position[2])
+		changed := if _ := loader.take_radius_change() { true } else { false }
+		chunks := loader.load(mut tx, chunks_per_tick)
+		return ChunkView{
+			position:       e.position
+			radius:         loader.radius()
+			radius_changed: changed
+			moved:          moved
+			chunks:         chunks
+			blocks:         loader.take_block_updates(tx)
 		}
-		for p in batch {
-			s.handle_packet(p) or {
-				if network.is_connection_closed(err) {
-					s.log.info('Connection ${s.conn.transport.remote_addr()} closed')
-					s.log.debug('Connection ${s.conn.transport.remote_addr()} ended while handling ${p.name()}: ${err}')
-					s.abort_outbound()
-				} else {
-					s.log.warn('Failed to handle ${p.name()}: ${err}')
-					s.reject_bootstrap('Internal server error')
-				}
-				break
+	})!
+	mut out := []protocol.Packet{cap: 2 + view.chunks.len + view.blocks.len}
+	if view.radius_changed {
+		out << &packets.ChunkRadiusUpdatedPacket{
+			chunk_radius: view.radius
+		}
+	}
+	if view.moved || view.radius_changed {
+		out << &packets.NetworkChunkPublisherUpdatePacket{
+			new_view_position: types.BlockPos{
+				x: i32(view.position[0])
+				y: i32(view.position[1])
+				z: i32(view.position[2])
 			}
+			new_view_radius:   u32(view.radius * 16)
 		}
 	}
-	s.leave()
-	_ := <-s.conn.done
+	for c in view.chunks {
+		out << &packets.LevelChunkPacket{
+			chunk_position:        types.ChunkPos{
+				x: i32(c.pos.x)
+				z: i32(c.pos.z)
+			}
+			sub_chunk_count:       u32(c.sub_chunks)
+			serialized_chunk_data: c.encoded
+		}
+	}
+	for b in view.blocks {
+		out << &packets.UpdateBlockPacket{
+			block_position:   types.NetworkBlockPosition{
+				x: i32(b.pos.x)
+				y: i32(b.pos.y)
+				z: i32(b.pos.z)
+			}
+			block_runtime_id: b.hash
+			flags:            update_block_network
+			layer:            u32(b.layer)
+		}
+	}
+	if out.len > 0 {
+		s.transport.write_batch(out)!
+	}
+	buffered := s.transport.buffered_amount()
+	if buffered > max_buffered {
+		return error('it is not reading: ${buffered} bytes are waiting to go out')
+	}
 }
 
-// leave deregisters the session from its world before removing it from Hub,
-// ensuring no worldrt.WorldRuntime player entry outlives the session it references.
-fn (mut s NetworkSession) leave() {
-	if !s.spawned {
-		s.hub.release_player_name(s.player.identity.display_name)
+// handle_packet runs a packet inside a transaction on the world holding the
+// player and waits for it.
+//
+// Chat, commands and forms act on players in other worlds, which needs a
+// transaction on each of those worlds. They are handled elsewhere.
+fn (mut s Session) handle_packet(p protocol.Packet) ! {
+	mut loader := s.loader
+	world.call_ref[Player, bool](s.player, 'session.packet', fn [p, mut loader] (mut tx world.Tx, e &Player) !bool {
+		mut pl := unsafe { e }
+		dispatch(mut tx, mut pl, mut loader, p)!
+		return true
+	})!
+}
+
+// dispatch hands a packet to its handler. It runs on the world's thread, inside
+// the transaction it is given.
+fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.Packet) ! {
+	if p is packets.PlayerAuthInputPacket {
+		pl.position = [
+			coordinate_or(p.player_position[0], pl.position[0]),
+			coordinate_or(p.player_position[1] - network.eye_height, pl.position[1]),
+			coordinate_or(p.player_position[2], pl.position[2]),
+		]!
+		pl.rotation = [
+			finite_or(p.player_rotation[0], pl.rotation[0]),
+			finite_or(p.player_rotation[1], pl.rotation[1]),
+		]!
+		pl.moves++
 		return
 	}
-	// spawned is set false before transfer_mutex is acquired.
-	s.spawned = false
-	s.transfer_mutex.lock()
-	mut wr := s.current_world_runtime()
-	if !isnil(wr) {
-		rid := s.runtime_id
-		held_container := s.open_container_position()
-		worldrt.world_call[bool]('Session.leave', mut wr, fn [mut s, rid, held_container] (mut tx worldrt.WorldTx) bool {
-			// Must run before save_player_data below, so anything returned
-			// to the inventory here is captured in the saved snapshot.
-			s.release_crafting_state(mut tx)
-			deregister_player(mut tx, rid)
-			if pos := held_container {
-				tx.wr.world.release_container_hold(pos.x, pos.y, pos.z, rid)
-			}
-			for mut v in viewers_of(mut tx) {
-				v.view_player_removed(s.player)
-			}
-			return true
-		}) or {}
+	if p is packets.RequestChunkRadiusPacket {
+		loader.change_radius(mut tx, network.chunk_radius(int(p.chunk_radius)))
+		return
 	}
-	s.transfer_mutex.unlock()
-	s.save_player_data()
-	s.hub.remove(s.runtime_id)
-	s.hub.release_player_name(s.player.identity.display_name)
-	mut ctx := event.new_context(player.QuitData{
-		player:  s.player
-		message: '§e${s.player.identity.display_name} left the game'
-	})
-	s.player.handler.on_player_quit(mut ctx)
-	if !ctx.is_cancelled() && ctx.val.message != '' {
-		s.hub.broadcast_message(ctx.val.message)
-	}
-	s.log.info('${s.player.identity.display_name} left the game')
+	return error('no handler for ${p.name()} in world "${tx.world_name()}"')
 }
 
-fn (mut s NetworkSession) handle_packet(p protocol.Packet) ! {
-	match s.conn.state {
-		.handshake {
-			if p is packets.RequestNetworkSettingsPacket {
-				s.handle_request_network_settings(p)!
-			} else {
-				s.log.debug('Dropped ${p.name()} (0x${p.pid().hex()}) in state handshake')
-			}
-		}
-		.login {
-			if p is packets.LoginPacket {
-				s.handle_login(p)!
-			} else if p is packets.ClientToServerHandshakePacket {
-				s.handle_client_to_server_handshake(p)!
-			} else if p is packets.RequestChunkRadiusPacket {
-				s.pending_radius = p.chunk_radius
-			} else {
-				s.log.debug('Dropped ${p.name()} (0x${p.pid().hex()}) in state login')
-			}
-		}
-		.resource_packs {
-			if p is packets.ResourcePackClientResponsePacket {
-				s.handle_resource_pack_response(p)!
-			} else if p is packets.ResourcePackChunkRequestPacket {
-				s.handle_resource_pack_chunk_request(p)!
-			} else if p is packets.ClientToServerHandshakePacket {
-				s.handle_client_to_server_handshake(p)!
-			} else if p is packets.RequestChunkRadiusPacket {
-				s.pending_radius = p.chunk_radius
-			} else {
-				s.log.debug('Dropped ${p.name()} (0x${p.pid().hex()}) in state resource_packs')
-			}
-		}
-		.play {
-			if p is packets.RequestChunkRadiusPacket {
-				if should_stream_chunk_radius_async(s.conn.state, s.spawned) {
-					s.handle_play_chunk_radius_async(p)
-				} else {
-					s.handle_request_chunk_radius(p)!
-				}
-			} else if p is packets.SubChunkRequestPacket {
-				s.handle_sub_chunk_request(p)!
-			} else if p is packets.SetLocalPlayerAsInitializedPacket {
-				s.handle_player_initialized(p)!
-			} else if p is packets.TextPacket {
-				s.handle_text(p)!
-			} else if p is packets.MovePlayerPacket {
-				s.update_movement(protocol.vec3_from_array(p.position), p.rotation[0], p.rotation[1], p.y_head_rotation, p.on_ground)
-			} else if p is packets.PlayerAuthInputPacket {
-				s.handle_player_auth_input(p)!
-			} else if p is packets.InteractPacket {
-				s.handle_interact(p)!
-			} else if p is packets.ContainerClosePacket {
-				s.handle_container_close(p)!
-			} else if p is packets.ItemStackRequestPacket {
-				s.handle_item_stack_request(p)!
-			} else if p is packets.CommandRequestPacket {
-				s.handle_command_request(p)!
-			} else if p is packets.InventoryTransactionPacket {
-				s.handle_inventory_transaction(p)!
-			} else if p is packets.PlayerActionPacket {
-				s.handle_player_action(p)!
-			} else if p is packets.BlockPickRequestPacket {
-				s.handle_block_pick_request(p)!
-			} else if p is packets.MobEquipmentPacket {
-				s.handle_mob_equipment(p)!
-			} else if p is packets.RespawnPacket {
-				s.handle_respawn(p)!
-			} else if p is packets.ModalFormResponsePacket {
-				s.handle_modal_form_response(p)!
-			} else if p is packets.BookEditPacket {
-				s.handle_book_edit(p)!
-			} else if p is packets.BlockActorDataPacket {
-				s.handle_block_actor_data(p)!
-			}
-		}
-		else {}
+// update_block_network is the UpdateBlock flag that tells the client to show
+// the block; the others are for the server's own neighbour updates.
+const update_block_network = u32(2)
+
+// max_coordinate bounds a position the client sends in blocks.
+const max_coordinate = f32(30_000_000)
+
+// coordinate_or is a position the client sent, held to max_coordinate, or
+// fallback when it is NaN or infinite.
+fn coordinate_or(v f32, fallback f32) f32 {
+	c := finite_or(v, fallback)
+	if c > max_coordinate {
+		return max_coordinate
 	}
+	if c < -max_coordinate {
+		return -max_coordinate
+	}
+	return c
 }
 
-// disconnect queues a final DisconnectPacket after all pending packets and
-// prevents anything else from being queued behind it. Repeated calls are
-// harmless; a full queue falls back to an immediate abort.
-fn (mut s NetworkSession) disconnect(message string) {
-	s.mark_closed()
-	result := s.try_enqueue(OutboundDisconnect{
-		message: message
-	}, true) or { panic('disconnect() called before activate_outbound(): ${err}') }
-	if result == .queue_full {
-		s.abort_outbound()
+// finite_or is v or fallback when v is NaN or infinite.
+fn finite_or(v f32, fallback f32) f32 {
+	if math.is_nan(f64(v)) || math.is_inf(f64(v), 0) {
+		return fallback
 	}
+	return v
 }
