@@ -20,6 +20,8 @@ const accept_poll = 500 * time.millisecond
 pub struct Server {
 	cfg Config
 mut:
+	// The login deadline ends at handover while the client still holds a slot.
+	spawn_timeout time.Duration = time.minute
 	// logins take each listener's clients through logging in, one per listener.
 	logins []&network.LoginHandler
 	// listener_context holds what the listeners share: the media port's mux and
@@ -169,6 +171,7 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 		world_name: s.cfg.world_name
 		spawn:      [arrival.x, arrival.y, arrival.z]!
 		game_type:  s.cfg.game_type
+		timeout:    s.spawn_timeout
 	}) or {
 		// TODO There's no logger in the rewrite yet.
 		eprintln('vedrock: ${client.identity.display_name} did not spawn: ${err}')

@@ -187,6 +187,39 @@ fn test_closing_ends_a_connection_that_is_still_logging_in() {
 	running.wait()
 }
 
+fn test_a_client_stalled_at_spawn_gives_its_slot_back() {
+	mut srv := new(Config{
+		listeners: [binds(&CloseCount{})]
+		login:     unverified
+	})!
+	mut wire := &BlockingWire{}
+	mut handlers := sync.new_waitgroup()
+	defer {
+		wire.close()
+		handlers.wait()
+		srv.close()
+	}
+	assert srv.spawn_timeout == 60 * time.second
+	srv.spawn_timeout = 100 * time.millisecond
+	assert srv.listener_context.reserve_slot()
+	mut client := network.Client{
+		conn: network.new_conn(mut wire)
+	}
+	cid := srv.add_conn(mut client.conn) or { panic('server refused the client') }
+	handlers.add(1)
+	spawn srv.admit(cid, client, mut handlers)
+	for _ in 0 .. 400 {
+		if srv.player_count() == 0 {
+			break
+		}
+		time.sleep(5 * time.millisecond)
+	}
+	assert wire.is_reading(), 'the client never reached the spawn read'
+	assert wire.is_closed(), 'the stalled client was left connected'
+	assert srv.player_count() == 0
+	assert srv.conns.len == 0
+}
+
 fn test_failed_start_frees_the_media_port() {
 	mut probe := net.listen_udp('127.0.0.1:0') or { panic(err) }
 	port := probe.sock.address() or { panic(err) }.port() or { panic(err) }

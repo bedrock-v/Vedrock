@@ -519,6 +519,16 @@ fn test_a_chunk_the_full_queue_turns_down_is_asked_for_again() {
 	assert collect(mut wr, mut l, 5).len == 5, 'the chunks turned down were never asked for again'
 }
 
+fn test_large_chunk_distances_stay_outside_the_view_radius() {
+	centre := chunk.Pos{0, 0}
+	assert !within(centre, chunk.Pos{50_000, 0}, 8)
+	assert !within(centre, chunk.Pos{0, -50_000}, 8)
+	assert !within(centre, chunk.Pos{40_000, 40_000}, 8)
+	assert !within(centre, chunk.Pos{65_536, 0}, 8)
+	assert within(centre, chunk.Pos{3, -4}, 5)
+	assert !within(centre, chunk.Pos{3, -4}, 4)
+}
+
 fn test_a_chunk_that_left_the_radius_frees_its_request() {
 	g := GatedGenerator{}
 	mut wr := start_manual('overworld', generator: g)

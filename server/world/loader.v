@@ -226,9 +226,10 @@ fn (mut l Loader) stop_viewing(mut tx Tx, key u64) {
 }
 
 fn within(centre chunk.Pos, pos chunk.Pos, radius int) bool {
-	dx := pos.x - centre.x
-	dz := pos.z - centre.z
-	return dx * dx + dz * dz <= radius * radius
+	dx := i64(pos.x) - i64(centre.x)
+	dz := i64(pos.z) - i64(centre.z)
+	r := i64(radius)
+	return dx * dx + dz * dz <= r * r
 }
 
 // ring_offsets are the chunk offsets within radius of a centre, nearest first.
