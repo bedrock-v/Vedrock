@@ -76,6 +76,15 @@ fn (s &NetworkSession) wire_ids_actor(id u64) ?u64 {
 	return s.wire_actors[id] or { return none }
 }
 
+fn (mut s NetworkSession) release_wire_id(actor u64) {
+	s.wire_id_mutex.lock()
+	if id := s.wire_ids[actor] {
+		s.wire_ids.delete(actor)
+		s.wire_actors.delete(id)
+	}
+	s.wire_id_mutex.unlock()
+}
+
 // forget_wire_ids drops the whole numbering. A world change invalidates it: the
 // actors on the other side are different ones and reusing a number for a
 // different actor is how a client ends up rendering the wrong thing.

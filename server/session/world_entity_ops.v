@@ -78,8 +78,8 @@ fn (mut h WorldEntityHost) get_block(x int, y int, z int) int {
 	if id := h.wr.world.block_override(x, y, z) {
 		return id
 	}
-	gen := h.wr.world.make_generator(h.wr.generators.build_generator(h.wr.world))
-	return gen.block_at(x, y, z)
+	mut wr := h.wr
+	return wr.generated_block(x, y, z)
 }
 
 fn (mut h WorldEntityHost) collision_boxes(x int, y int, z int) []world.AABB {
@@ -90,8 +90,11 @@ fn (mut h WorldEntityHost) collision_boxes(x int, y int, z int) []world.AABB {
 	if isnil(h.wr.services.block_palette()) {
 		return world.absolute_boxes(world.solid_model(), x, y, z)
 	}
-	return world.absolute_boxes_with_neighbors(h.wr.services.block_palette().model(id), h.neighbor_models(x, y,
-		z), x, y, z)
+	block_model := h.wr.services.block_palette().model(id)
+	if !block_model.uses_neighbors() {
+		return world.absolute_boxes_with_neighbors(block_model, map[int]world.BlockModel{}, x, y, z)
+	}
+	return world.absolute_boxes_with_neighbors(block_model, h.neighbor_models(x, y, z), x, y, z)
 }
 
 fn (mut h WorldEntityHost) neighbor_models(x int, y int, z int) map[int]world.BlockModel {

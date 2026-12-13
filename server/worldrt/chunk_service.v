@@ -48,8 +48,10 @@ const chunk_service_cache_budget_bytes = i64(4) * 1024 * 1024
 // Decoded columns kept for block queries and override rebuilds. A decoded
 // column costs an order of magnitude more than its wire form, so only the few
 // a player is actually interacting with are worth keeping - block queries are
-// spatially local, and everything else reads the wire bytes.
-const chunk_decoded_cache_size = 24
+// spatially local, and everything else reads the wire bytes. Eviction is LRU
+// and the size leaves room for a few dozen players in separate columns, since
+// once the working set is bigger than the cache every query regenerates.
+const chunk_decoded_cache_size = 64
 
 // ChunkResult is what request() delivers: a column's wire bytes, or cancelled
 // if the service shut down before generation ran.
@@ -280,6 +282,7 @@ fn (mut svc WorldChunkService) decoded_column(cx int, cz int) ?world.Chunk {
 		return none
 	}
 	if chunk := svc.decoded[key] {
+		svc.touch_decoded_locked(key)
 		svc.mutex.unlock()
 		return chunk
 	}
@@ -307,6 +310,17 @@ fn (mut svc WorldChunkService) decoded_column(cx int, cz int) ?world.Chunk {
 	}
 	svc.mutex.unlock()
 	return chunk
+}
+
+// touch_decoded_locked moves key to the back of the eviction order. The order
+// is at most chunk_decoded_cache_size long, so the linear search is cheap.
+fn (mut svc WorldChunkService) touch_decoded_locked(key u64) {
+	idx := svc.decoded_order.index(key)
+	if idx < 0 || idx == svc.decoded_order.len - 1 {
+		return
+	}
+	svc.decoded_order.delete(idx)
+	svc.decoded_order << key
 }
 
 // decoded_clone returns a private copy of (cx, cz)'s decoded column, for

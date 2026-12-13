@@ -139,6 +139,12 @@ pub fn (m BlockModel) boxes() []AABB {
 	return m.boxes_with_neighbors(map[int]BlockModel{})
 }
 
+// uses_neighbors reports whether boxes_with_neighbors reads its neighbors map,
+// so callers can skip four block lookups for every other model.
+pub fn (m BlockModel) uses_neighbors() bool {
+	return m.kind in [.stair, .thin, .fence]
+}
+
 pub fn (m BlockModel) boxes_with_neighbors(neighbors map[int]BlockModel) []AABB {
 	return match m.kind {
 		.solid { [box(0, 0, 0, 1, 1, 1)] }

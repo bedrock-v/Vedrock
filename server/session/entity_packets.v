@@ -161,8 +161,15 @@ fn (mut s NetworkSession) view_entity_spawn(e &entity.Entity) {
 	s.deliver(s.entity_spawn_packet(e))
 }
 
+// view_entity_despawn skips entities this session was never shown, and drops
+// the numbering afterwards so the maps don't grow with every entity that ever
+// lived in the world. The id counter itself never goes back, so a later actor
+// can't be confused with this one.
 fn (mut s NetworkSession) view_entity_despawn(e &entity.Entity) {
-	s.deliver(s.entity_despawn_packet(e))
+	if _ := s.known_wire_id(e.runtime_id) {
+		s.deliver(s.entity_despawn_packet(e))
+		s.release_wire_id(e.runtime_id)
+	}
 }
 
 fn (mut s NetworkSession) view_entity_movement(e &entity.Entity) {

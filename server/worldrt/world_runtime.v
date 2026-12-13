@@ -237,6 +237,10 @@ pub fn (wr &WorldRuntime) on_actor_thread() bool {
 // the chunk carries the populators; the query does not. Asking the
 // generator directly can contradict the world the client already has.
 pub fn (mut wr WorldRuntime) generated_block(x int, y int, z int) int {
+	if isnil(wr.chunk_service) {
+		gen := wr.world.make_generator(wr.generators.build_generator(wr.world))
+		return gen.block_at(x, y, z)
+	}
 	mut svc := wr.chunk_service
 	return svc.block_at(x, y, z)
 }
@@ -311,8 +315,8 @@ fn (mut h WorldLiquidHost) get_block(x int, y int, z int) int {
 	if id := h.wr.world.block_override(x, y, z) {
 		return id
 	}
-	gen := h.wr.world.make_generator(h.wr.generators.build_generator(h.wr.world))
-	return gen.block_at(x, y, z)
+	mut wr := h.wr
+	return wr.generated_block(x, y, z)
 }
 
 fn (mut h WorldLiquidHost) set_block_id(id int, x int, y int, z int) {
