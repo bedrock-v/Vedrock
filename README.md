@@ -2,10 +2,8 @@
 
 # Vedrock
 
-![CI](https://img.shields.io/github/actions/workflow/status/bedrock-v/Vedrock/docs.yml?branch=stable&label=CI&style=flat-square)
-![Crowdin](https://img.shields.io/github/actions/workflow/status/bedrock-v/Vedrock/crowdin-download.yml?branch=stable&label=Crowdin&style=flat-square)
-[![Release](https://img.shields.io/github/v/release/bedrock-v/Vedrock?include_prereleases&style=flat-square)](https://github.com/bedrock-v/Vedrock/releases)
-[![License](https://img.shields.io/badge/license-GNU_Lesser_v3.0-blue?style=flat-square)](LICENSE)
+![CI](https://img.shields.io/github/actions/workflow/status/bedrock-v/Vedrock/ci.yml?branch=rewrite&label=CI&style=flat-square)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
 A lightweight Minecraft: Bedrock Edition server software in [V](https://vlang.io/).
 

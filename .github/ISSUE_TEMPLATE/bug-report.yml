@@ -69,8 +69,8 @@ body:
   - type: input
     attributes:
       label: V compiler version
-      description: Output of `v version`. Note that Vedrock builds with V 3 and CI pins V 0.5.3 (commit 8ae04cc).
-      placeholder: e.g. V 0.5.3 8ae04cc
+      description: Output of `v version`. Note that Vedrock is pinned to V 0.5.2 (commit 7395646).
+      placeholder: e.g. V 0.5.2 7395646
     validations:
       required: true
 
