@@ -37,20 +37,23 @@ pub struct Player {
 	id_   u64
 	name_ string
 mut:
-	replies         []protocol.Packet
-	board_revision u64
-	displays []string
-	inventory       []item.Stack = []item.Stack{len: 37}
-	window          ?world.BlockPos
-	window_revision u64
-	progress        [3]int
-	experience      f32
-	last_move i64
+	replies           []protocol.Packet
+	board_revision    u64
+	displays          []string
+	inventory         []item.Stack = []item.Stack{len: 37}
+	window            ?world.BlockPos
+	ender             &world.Container = &world.Container{ kind: 'ender_chest', slots: []item.Stack{len: 27} }
+	table             &world.Container = &world.Container{ kind: 'enchanting_table', slots: []item.Stack{len: 2} }
+	enchant_seed      u32
+	window_revision   u64
+	progress          [3]int
+	experience        f32
+	last_move         i64
 	horizontal_credit f32 = 2
-	vertical_credit f32 = 2
-	level           int
+	vertical_credit   f32 = 2
+	level             int
 pub mut:
-	operator bool
+	operator  bool
 	game_type enums.GameType = .creative
 	// position is where the player's feet are.
 	position [3]f32

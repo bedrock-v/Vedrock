@@ -26,6 +26,12 @@ fn slot(info types.ItemStackRequestSlotInfo, size int) !int {
 			if n >= 0 && n < 36 { return n }
 		}
 		.cursor_container { return 36 }
+		.enchanting_input_container {
+			if size == 2 { return window_start }
+		}
+		.enchanting_material_container {
+			if size == 2 { return window_start + 1 }
+		}
 		.dynamic_container {
 			if (info.container_name.dynamic_id or { -1 }) == 1 && n >= 0 && n < size {
 				return window_start + n
@@ -68,10 +74,16 @@ fn (mut pl Player) transfer(mut tx world.Tx, actions []types.ItemStackRequestAct
 	mut container := &world.Container{}
 	if pos := pl.window {
 		if !pl.near(pos) { return error('Too far away') }
-		container = tx.container(pos) or { return error('Missing container') }
+		container = pl.container(mut tx, pos) or { return error('Missing container') }
 		stacks << container.slots
 	}
 	size := container.slots.len
+	if size == 2 {
+		first := actions[0]
+		if first is types.ItemStackActionCraftRecipe {
+			return pl.enchant_item(mut tx, first.recipe_network_id)!
+		}
+	}
 	mut touched := map[int]types.ItemStackRequestSlotInfo{}
 	for action in actions {
 		mut src := types.ItemStackRequestSlotInfo{}
@@ -102,7 +114,7 @@ fn (mut pl Player) transfer(mut tx world.Tx, actions []types.ItemStackRequestAct
 		if swap {
 			stacks[a], stacks[b] = to, from
 		} else {
-			if amount < 1 || amount > from.count || to.count + amount > 64 || (to.count > 0 && from.name != to.name) {
+			if amount < 1 || amount > from.count || to.count + amount > 64 || (to.count > 0 && (from.name != to.name || from.enchants.len > 0 || to.enchants.len > 0)) {
 				return error('Invalid transfer')
 			}
 			stacks[a] = from.resized(from.count - amount)
@@ -116,6 +128,12 @@ fn (mut pl Player) transfer(mut tx world.Tx, actions []types.ItemStackRequestAct
 		}
 		touched[a] = src
 		touched[b] = dst
+	}
+	if size == 2 {
+		input, lapis := stacks[window_start], stacks[window_start + 1]
+		if input.count > 1 || (lapis.count > 0 && lapis.name != 'minecraft:lapis_lazuli') {
+			return error('Invalid enchanting slots')
+		}
 	}
 	if size == 3 {
 		input, fuel := stacks[window_start], stacks[window_start + 1]

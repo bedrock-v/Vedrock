@@ -5,6 +5,18 @@ import bedrock_v.protocol.packets
 import bedrock_v.protocol.types
 import server.item
 import server.world
+import server.world.block
+import bedrock_v.nbt
+import server.enchant
+
+fn (pl &Player) container(mut tx world.Tx, pos world.BlockPos) ?&world.Container {
+	id := tx.block(pos, 0)?
+	match block.vanilla().state(id).name {
+		'minecraft:ender_chest' { return pl.ender }
+		'minecraft:enchanting_table' { return pl.table }
+		else { return tx.container(pos) }
+	}
+}
 
 fn (pl &Player) near(pos world.BlockPos) bool {
 	dx := f64(pos.x) + 0.5 - pl.position[0]
@@ -16,7 +28,7 @@ fn (pl &Player) near(pos world.BlockPos) bool {
 fn (mut pl Player) open_window(mut tx world.Tx, position types.NetworkBlockPosition) {
 	pos := world.BlockPos{position.x, position.y, position.z}
 	if !pl.near(pos) { return }
-	c := tx.container(pos) or { return }
+	c := pl.container(mut tx, pos) or { return }
 	if current := pl.window {
 		if current == pos { return }
 		pl.close_window(true)
@@ -27,6 +39,7 @@ fn (mut pl Player) open_window(mut tx world.Tx, position types.NetworkBlockPosit
 	pl.replies << &packets.ContainerOpenPacket{
 		container_id:    .first
 		container_type:  match c.kind {
+			'enchanting_table' { enums.ContainerType.enchantment }
 			'furnace' { enums.ContainerType.furnace }
 			'blast_furnace' { enums.ContainerType.blast_furnace }
 			'smoker' { enums.ContainerType.smoker }
@@ -53,10 +66,18 @@ fn (mut pl Player) close_window(server bool) {
 
 fn descriptor(stack item.Stack) types.NetworkItemStackDescriptorV2 {
 	if stack.count == 0 { return types.NetworkItemStackDescriptorV2{} }
+	mut raw := []u8{}
+	if stack.enchants.len > 0 {
+		mut tag := nbt.new_compound()
+		tag.set('ench', enchant.ench_nbt(stack.enchants))
+		raw = nbt.encode(nbt.RootTag{ tag: tag }, encoding: .little_endian)
+	}
 	return types.NetworkItemStackDescriptorV2{
-		id:         item.numeric(stack.name) or { 0 }
-		stack_size: u16(stack.count)
-		net_id:     stack.id
+		user_data_buffer: raw
+		blocking:         stack.name == 'minecraft:shield'
+		id:               item.numeric(stack.name) or { 0 }
+		stack_size:       u16(stack.count)
+		net_id:           stack.id
 	}
 }
 
@@ -74,11 +95,14 @@ fn (mut pl Player) sync_window(mut tx world.Tx) {
 		pl.close_window(true)
 		return
 	}
-	c := tx.container(pos) or {
+	c := pl.container(mut tx, pos) or {
 		pl.close_window(true)
 		return
 	}
 	if pl.window_revision != c.revision {
+		if c.kind == 'enchanting_table' {
+			pl.send_offers(tx, pos)
+		}
 		pl.replies << &packets.InventoryContentPacket{
 			inventory_id:        1
 			slots:               c.slots.map(descriptor(it))

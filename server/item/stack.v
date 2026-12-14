@@ -1,6 +1,7 @@
 module item
 
 import json2
+import server.enchant
 
 pub struct Definition {
 pub:
@@ -33,9 +34,10 @@ fn index_items() map[string]i16 {
 
 pub struct Stack {
 pub:
-	name  string
-	count int
-	id    i32
+	name     string
+	count    int
+	id       i32
+	enchants []enchant.Applied
 }
 
 pub fn numeric(name string) ?i16 {

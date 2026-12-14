@@ -21,6 +21,10 @@ Inventory transfers support taking, placing and swapping plain stacks.
 Furnaces, smokers and blast furnaces consume fuel while loaded and award
 experience on collection. Container contents and inventories live in memory.
 
+Ender chests share one inventory per session. Enchanting tables offer
+three choices based on the item, player seed and nearby bookshelves.
+Survival players spend levels and lapis. Creative players pay neither.
+
 ## Scoreboards
 
 Use `scoreboard objectives` to add, remove, list or display dummy objectives.
