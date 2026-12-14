@@ -40,6 +40,7 @@ pub:
 	enchants   []enchant.Applied
 	block_hash u32
 	damage     int
+	contents   []Stack
 }
 
 pub fn numeric(name string) ?i16 {

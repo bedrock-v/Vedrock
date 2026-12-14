@@ -27,6 +27,10 @@ Ender chests share one inventory per session. Enchanting tables offer
 three choices based on the item, player seed and nearby bookshelves.
 Survival players spend levels and lapis. Creative players pay neither.
 
+Adjacent matching chests share 54 slots. Breaking one leaves the other
+half intact. In creative mode a filled shulker box returns to the inventory
+with its contents. Placing it consumes that box. Boxes cannot be nested.
+
 ## Scoreboards
 
 Use `scoreboard objectives` to add, remove, list or display dummy objectives.

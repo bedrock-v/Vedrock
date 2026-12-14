@@ -191,11 +191,14 @@ fn (mut pl Player) transfer(mut tx world.Tx, actions []types.ItemStackRequestAct
 			container.xp = 0
 		}
 	}
-	pl.inventory = stacks[..window_start].clone()
 	if size > 0 {
+		if container.kind.ends_with('shulker_box') && stacks[window_start..].any(it.name.ends_with('shulker_box')) {
+			return error('Nested shulker boxes are not allowed')
+		}
 		container.slots = stacks[window_start..].clone()
 		container.revision++
 	}
+	pl.inventory = stacks[..window_start].clone()
 	mut changes := []types.ItemStackResponseContainerInfo{}
 	for index, info in touched {
 		stack := stacks[index]

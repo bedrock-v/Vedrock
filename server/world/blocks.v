@@ -69,12 +69,15 @@ pub fn (mut tx Tx) set_block(pos BlockPos, layer int, id u32) ! {
 		key := container_key(pos)
 		if c := tx.world.containers[key] {
 			if container_kind(tx.world.blocks.state(id).name) != c.kind {
-				tx.world.containers.delete(key)
+				tx.remove_container(c, pos)
 			}
 		}
 	}
 	col.chunk.set_block(x, pos.y, z, layer, id)
 	col.modified = true
+	if layer == 0 && tx.world.blocks.state(id).name in ['minecraft:chest', 'minecraft:trapped_chest'] {
+		tx.container(pos) or {}
+	}
 	if layer == 0 { tx.notify_blocks(pos) }
 	// Made again, compacted, by the next loader that takes the chunk.
 	col.encoded = []u8{}

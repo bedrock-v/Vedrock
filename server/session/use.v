@@ -5,6 +5,7 @@ import bedrock_v.protocol.enums
 import bedrock_v.protocol.types
 import server.world
 import server.world.block
+import server.item
 
 fn (mut pl Player) use_item(mut tx world.Tx, action enums.ItemUseInventoryTransactionType, slot int, position types.NetworkBlockPosition, face u8) {
 	if pl.game_type == .spectator || slot < 0 || slot >= 9 { return }
@@ -24,6 +25,13 @@ fn (mut pl Player) use_item(mut tx world.Tx, action enums.ItemUseInventoryTransa
 	reg := block.vanilla()
 	name := reg.state(id).name
 	if action == .destroy && pl.game_type == .creative && id != reg.air {
+		if name.ends_with('shulker_box') {
+			c := tx.container(p) or { return }
+			if c.slots.any(it.count > 0) {
+				box := tx.stack(name, 1) or { return }
+				pl.receive(item.Stack{ ...box, contents: c.slots.clone() }) or { return }
+			}
+		}
 		tx.set_block(p, 0, reg.air) or { return }
 		pl.record(.block_broken, name)
 		return
@@ -60,6 +68,15 @@ fn (mut pl Player) use_item(mut tx world.Tx, action enums.ItemUseInventoryTransa
 		}
 		placed := reg.by_hash(stack.block_hash) or { reg.first(place) or { return } }
 		tx.set_block(target, 0, placed) or { return }
+		if stack.contents.len == 27 && stack.name.ends_with('shulker_box') {
+			mut c := tx.container(target) or { return }
+			c.slots = stack.contents.clone()
+			c.revision++
+			if pl.game_type == .creative {
+				pl.inventory[slot] = item.Stack{}
+				pl.sync_inventory()
+			}
+		}
 		pl.record(.block_placed, place)
 	}
 	pl.consume(slot)

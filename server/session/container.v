@@ -36,6 +36,10 @@ fn (mut pl Player) open_window(mut tx world.Tx, position types.NetworkBlockPosit
 	pl.window = pos
 	pl.window_revision = max_u64
 	pl.progress = [-1, -1, -1]!
+	if other := c.second {
+		pl.chest_pair(c.pos, other, true)
+		pl.chest_pair(other, c.pos, false)
+	}
 	pl.replies << &packets.ContainerOpenPacket{
 		container_id:    .first
 		container_type:  match c.kind {
@@ -52,6 +56,21 @@ fn (mut pl Player) open_window(mut tx world.Tx, position types.NetworkBlockPosit
 		target_actor_id: types.ActorUniqueID{ value: -1 }
 	}
 	pl.sync_window(mut tx)
+}
+
+fn (mut pl Player) chest_pair(pos world.BlockPos, other world.BlockPos, lead bool) {
+	mut tag := nbt.new_compound()
+	tag.set('id', nbt.Tag('Chest'))
+	tag.set('x', nbt.Tag(i32(pos.x)))
+	tag.set('y', nbt.Tag(i32(pos.y)))
+	tag.set('z', nbt.Tag(i32(pos.z)))
+	tag.set('pairx', nbt.Tag(i32(other.x)))
+	tag.set('pairz', nbt.Tag(i32(other.z)))
+	tag.set('pairlead', nbt.Tag(i8(lead)))
+	pl.replies << &packets.BlockActorDataPacket{
+		block_position:  types.NetworkBlockPosition{ x: pos.x, y: pos.y, z: pos.z }
+		actor_data_tags: nbt.RootTag{ tag: tag }
+	}
 }
 
 fn (mut pl Player) close_window(server bool) {

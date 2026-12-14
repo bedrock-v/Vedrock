@@ -32,6 +32,7 @@ pub fn durability(name string) int {
 }
 
 pub fn stack_limit(name string) int {
+	if name.ends_with('shulker_box') { return 1 }
 	if durability(name) > 0 || name.ends_with('_boat') || name.ends_with('_minecart') || name in [
 		'minecraft:minecart',
 		'minecraft:lava_bucket',

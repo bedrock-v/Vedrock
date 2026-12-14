@@ -5,8 +5,9 @@ import server.world.block
 
 pub struct Container {
 pub:
-	pos  BlockPos
-	kind string
+	pos    BlockPos
+	kind   string
+	second ?BlockPos
 pub mut:
 	slots    []item.Stack
 	revision u64
@@ -55,7 +56,49 @@ pub fn (mut tx Tx) container(pos BlockPos) ?&Container {
 	}
 	c := &Container{ pos: pos, kind: kind, slots: []item.Stack{len: size} }
 	tx.world.containers[key] = c
+	if kind in ['chest', 'trapped_chest'] {
+		return tx.pair_chest(c, id)
+	}
 	return c
+}
+
+fn (mut tx Tx) pair_chest(c &Container, id u32) &Container {
+	direction := property(tx.world.blocks.state(id), 'minecraft:cardinal_direction')
+	lead := match direction {
+		2 { 5 }
+		3 { 4 }
+		4 { 2 }
+		else { 3 }
+	}
+	for face in [lead, lead ^ 1] {
+		pos := c.pos.side(face)
+		if (tx.block(pos, 0) or { continue }) != id { continue }
+		key := container_key(pos)
+		other := tx.world.containers[key] or { &Container{ pos: pos, kind: c.kind, slots: []item.Stack{len: 27} } }
+		if other.second != none { continue }
+		left := if face == lead { other } else { c }
+		right := if face == lead { c } else { other }
+		mut slots := left.slots.clone()
+		slots << right.slots
+		pair := &Container{ pos: left.pos, kind: c.kind, second: right.pos, slots: slots, revision: other.revision + 1 }
+		tx.world.containers[key] = pair
+		tx.world.containers[container_key(c.pos)] = pair
+		return pair
+	}
+	return c
+}
+
+fn (mut tx Tx) remove_container(c &Container, pos BlockPos) {
+	tx.world.containers.delete(container_key(pos))
+	other := c.second or { return }
+	remaining := if pos == c.pos { other } else { c.pos }
+	start := if pos == c.pos { 27 } else { 0 }
+	tx.world.containers[container_key(remaining)] = &Container{
+		pos:      remaining
+		kind:     c.kind
+		slots:    c.slots[start..start + 27].clone()
+		revision: c.revision + 1
+	}
 }
 
 pub fn (c &Container) recipe(name string) ?item.SmeltingRecipe {
