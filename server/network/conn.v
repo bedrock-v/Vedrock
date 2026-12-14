@@ -3,6 +3,7 @@ module network
 import crypto.ecdsa
 import bedrock_v.protocol
 import bedrock_v.protocol.serializer
+import server.network.protover
 
 // Wire is the transport under a connection. It carries whole messages in and
 // out and knows nothing about what they hold.
@@ -30,6 +31,7 @@ mut:
 @[heap]
 pub struct Conn {
 mut:
+	version protover.Version = protover.native
 	wire Wire
 	pool protocol.PacketPool
 	// pending holds the packets of the message being read and next the one to

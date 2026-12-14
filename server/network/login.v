@@ -10,9 +10,9 @@ import rand
 import bedrock_v.nethernet as nn
 import bedrock_v.protocol
 import bedrock_v.protocol.packets
-import bedrock_v.protocol.enums
 import bedrock_v.protocol.types
 import bedrock_v.protocol.serializer
+import server.network.protover
 
 // default_compression_threshold is the batch size from which messages are
 // compressed. The client is told this number and uses it too.
@@ -33,6 +33,7 @@ pub:
 // LoginConfig is what the login sequence needs to know from the server.
 pub struct LoginConfig {
 pub:
+	protocol_ids []int
 	compression_threshold int = default_compression_threshold
 	// packs_required refuses a client that will not accept the server's
 	// resource packs.
@@ -106,22 +107,19 @@ fn (mut h Handshake) read() !protocol.Packet {
 
 // network_settings answers the client's first packet and turns compression on.
 fn (mut h Handshake) network_settings(cfg LoginConfig) ! {
+	versions := protover.new_set(cfg.protocol_ids)!
 	for {
 		p := h.read()!
 		if p is packets.RequestNetworkSettingsPacket {
-			if p.client_network_version != i32(protocol.protocol_id) {
-				status := if p.client_network_version < i32(protocol.protocol_id) {
-					enums.PlayStatus.login_failed_client_old
-				} else {
-					enums.PlayStatus.login_failed_server_old
-				}
+			version := versions.resolve(p.client_network_version) or {
 				h.conn.write(&packets.PlayStatusPacket{
-					status: status
+					status: versions.reject_status(p.client_network_version)
 				})!
 				return VersionMismatch{
 					client: p.client_network_version
 				}
 			}
+			h.conn.version = version
 			h.conn.write(&packets.NetworkSettingsPacket{
 				compression_threshold: u16(cfg.compression_threshold)
 				compression_algorithm: .z_lib
@@ -138,6 +136,9 @@ fn (mut h Handshake) login() !Identity {
 	for {
 		p := h.read()!
 		if p is packets.LoginPacket {
+			if p.client_network_version != h.conn.version.id {
+				return error('Protocol changed during login')
+			}
 			identity := read_identity(p.connection_request, h.verifier, h.conn.public_key())!
 			check_identity(identity)!
 			h.conn.write(&packets.PlayStatusPacket{
@@ -184,7 +185,7 @@ fn (mut h Handshake) send_stack(cfg LoginConfig) ! {
 	h.conn.write(&packets.ResourcePackStackPacket{
 		texture_pack_required: cfg.packs_required
 		base_game_version:     types.BaseGameVersion{
-			value: protocol.minecraft_version
+			value: h.conn.version.minecraft_version
 		}
 	})!
 }

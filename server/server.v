@@ -6,6 +6,7 @@ import sync.stdatomic
 import time
 import server.network
 import server.network.query
+import server.network.protover
 import server.network.rcon
 import server.session
 import server.world
@@ -56,6 +57,7 @@ mut:
 
 // new binds the configured listeners and brings up the world players join.
 pub fn new(cfg Config) !&Server {
+	protover.new_set(cfg.login.protocol_ids)!
 	if cfg.listeners.len == 0 {
 		return error('a server with no listeners would accept nobody')
 	}
