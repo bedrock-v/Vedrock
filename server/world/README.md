@@ -17,6 +17,13 @@ changes. Rules and clock values are held in memory.
 a duration from the world seed for weather. Disabling the weather cycle
 pauses the timer. Sessions receive weather on join and whenever it changes.
 
+## Decoration
+
+Wrap a base generator in `generator.Decorated` with a seed to populate
+chunks with biome vegetation, springs, lakes and dungeon rooms. Supply
+`structures` and a `StructureContext` to place custom structures across
+chunk boundaries. The default flat world remains undecorated.
+
 Each world runs a single thread. That thread is the only one that touches the
 world's state and it reaches it through a `Tx` constructed on the thread itself.
 Nothing else gets a live world: callers queue work with `submit`, `call` or
