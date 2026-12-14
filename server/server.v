@@ -1,6 +1,7 @@
 module server
 
 import rand
+import crypto.sha256
 import os
 import sync
 import sync.stdatomic
@@ -241,6 +242,14 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 	// TODO Yeah, I know what to do... A LOGGEEEEEEEEEEEER
 	eprintln('vedrock: ${client.identity.display_name} joined, ${authenticated}, ${offer}')
 	mut player := session.new_player(id, client.identity.display_name)
+	mut progress_path := ''
+	if s.cfg.progress_directory != '' && client.identity.xbox_authenticated && client.identity.uuid != '' {
+		progress_path = os.join_path(s.cfg.progress_directory, sha256.hexhash(client.identity.uuid) + '.json')
+		player.load_progress(progress_path) or {
+			eprintln('vedrock: cannot load advancements: ${err}')
+			progress_path = ''
+		}
+	}
 	player.game_type = s.cfg.game_type
 	player.operator = client.identity.xbox_authenticated && client.identity.uuid in s.cfg.operator_uuids
 	player.position = [f32(arrival.spawn[0]) + 0.5, f32(arrival.spawn[1]), f32(arrival.spawn[2]) + 0.5]!
@@ -265,7 +274,10 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 	world.call_ref[session.Player, bool](world.ref[session.Player](h), 'server.quit', fn [id] (mut tx world.Tx, e &session.Player) !bool {
 		tx.remove(id) or { return error('player ${id} had already left') }
 		return true
-	}) or {}
+	}) or { return }
+	if progress_path != '' {
+		player.save_progress(progress_path) or { eprintln('vedrock: cannot save advancements: ${err}') }
+	}
 }
 
 // close stops the server in the order the parts depend on each other:

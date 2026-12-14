@@ -36,8 +36,9 @@ pub:
 	media_port    u16 = 19132
 	query_address string
 	// world_name names the world players join.
-	world_name    string = 'world'
-	metadata_path string
+	world_name         string = 'world'
+	metadata_path      string
+	progress_directory string
 	// generator fills the chunks the world has never had. The default is a flat
 	// world of grass, dirt and bedrock.
 	generator world.Generator = default_generator()
