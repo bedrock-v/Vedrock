@@ -82,7 +82,7 @@ fn spawn_sequence(mut c Conn, data GameData) !int {
 		protocol.Packet(&packets.PlayStatusPacket{
 			status: .player_spawn
 		}),
-		protocol.Packet(&packets.CreativeContentPacket{}),
+		protocol.Packet(catalogue.packet),
 	])!
 
 	for {

@@ -3,6 +3,7 @@ module session
 import bedrock_v.protocol.packets
 import bedrock_v.protocol.types
 import server.item
+import server.network
 import server.world
 
 const armor_start = 37
@@ -89,12 +90,29 @@ fn (mut pl Player) transfer(mut tx world.Tx, actions []types.ItemStackRequestAct
 		}
 	}
 	mut touched := map[int]types.ItemStackRequestSlotInfo{}
+	mut creative := ?item.Stack(none)
 	for action in actions {
 		mut src := types.ItemStackRequestSlotInfo{}
 		mut dst := types.ItemStackRequestSlotInfo{}
 		mut amount := 0
 		mut swap := false
 		match action {
+			types.ItemStackActionCraftCreative {
+				if pl.game_type != .creative { return error('Creative mode required') }
+				creative = network.creative_stack(action.creative_item_network_id) or { return error('Invalid creative item') }
+				continue
+			}
+			types.ItemStackActionDestroy {
+				if pl.game_type != .creative { return error('Creative mode required') }
+				index := slot(action.source, size)!
+				old := stacks[index]
+				if index >= window_start || action.amount <= 0 || old.count < action.amount || old.id != action.source.raw_id {
+					return error('Invalid discard')
+				}
+				stacks[index] = old.resized(old.count - action.amount)
+				touched[index] = action.source
+				continue
+			}
 			types.ItemStackActionTake, types.ItemStackActionPlace {
 				src = action.source
 				dst = action.destination
@@ -106,6 +124,18 @@ fn (mut pl Player) transfer(mut tx world.Tx, actions []types.ItemStackRequestAct
 				swap = true
 			}
 			else { return error('Unsupported action') }
+		}
+		if src.container_name.container == .created_output_container {
+			entry := creative or { return error('Missing creative request') }
+			b := slot(dst, size)!
+			if swap || amount < 1 || stacks[b].count != 0 || (size == 3 && b == window_start + 2) {
+				return error('Invalid creative destination')
+			}
+			stack := tx.stack(entry.name, amount)!
+			stacks[b] = item.Stack{ ...stack, block_hash: entry.block_hash }
+			creative = none
+			touched[b] = dst
+			continue
 		}
 		a, b := slot(src, size)!, slot(dst, size)!
 		from, to := stacks[a], stacks[b]
@@ -127,7 +157,8 @@ fn (mut pl Player) transfer(mut tx world.Tx, actions []types.ItemStackRequestAct
 			} else if amount == from.count {
 				from
 			} else {
-				tx.stack(from.name, amount)!
+				split := tx.stack(from.name, amount)!
+				item.Stack{ ...from, id: split.id, count: amount }
 			}
 		}
 		touched[a] = src

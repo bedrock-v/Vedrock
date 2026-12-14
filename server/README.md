@@ -18,6 +18,8 @@ a private tunnel for remote access. RCON sends passwords in plain text.
 Operators can use `give player item [count]` and `setblock x y z block` in
 loaded chunks. The server reads item IDs from the bundled item palette.
 Inventory transfers support taking, placing and swapping plain stacks.
+The creative catalogue includes plain entries from the bundled list.
+Items with custom NBT or nonzero metadata are omitted.
 Furnaces, smokers and blast furnaces consume fuel while loaded and award
 experience on collection. Container contents and inventories live in memory.
 

@@ -58,7 +58,7 @@ fn (mut pl Player) use_item(mut tx world.Tx, action enums.ItemUseInventoryTransa
 			'minecraft:repeater' { 'minecraft:unpowered_repeater' }
 			else { stack.name }
 		}
-		placed := reg.first(place) or { return }
+		placed := reg.by_hash(stack.block_hash) or { reg.first(place) or { return } }
 		tx.set_block(target, 0, placed) or { return }
 		pl.record(.block_placed, place)
 	}

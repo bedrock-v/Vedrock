@@ -75,6 +75,7 @@ fn descriptor(stack item.Stack) types.NetworkItemStackDescriptorV2 {
 	}
 	return types.NetworkItemStackDescriptorV2{
 		user_data_buffer: raw
+		block_runtime_id: stack.block_hash
 		blocking:         stack.name == 'minecraft:shield'
 		id:               item.numeric(stack.name) or { 0 }
 		stack_size:       u16(stack.count)

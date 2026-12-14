@@ -34,11 +34,12 @@ fn index_items() map[string]i16 {
 
 pub struct Stack {
 pub:
-	name     string
-	count    int
-	id       i32
-	enchants []enchant.Applied
-	damage int
+	name       string
+	count      int
+	id         i32
+	enchants   []enchant.Applied
+	block_hash u32
+	damage     int
 }
 
 pub fn numeric(name string) ?i16 {
