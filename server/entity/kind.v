@@ -56,6 +56,7 @@ fn build() Registry {
 	r.mob('minecart', .utility, 4, 0.4, 0, 1, 0.7, 0.4)
 	r.mob('snowball', .utility, 1, 1.5, 0, 0.25, 0.25, 0.1)
 	r.mob('tnt', .utility, 1, 0, 0, 1, 1, 0.5)
+	r.mob('lightning_bolt', .utility, 1, 0, 0, 1, 1, 0.5)
 	r.mob('item', .utility, 1, 0, 0, 0.25, 0.25, 0.1)
 	r.mob('xp_orb', .utility, 1, 0, 0, 0.25, 0.25, 0.1)
 	return r

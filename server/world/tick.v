@@ -55,6 +55,7 @@ fn (mut tx Tx) tick() {
 	if !tx.world.nether && tx.world.rules.weather_cycle {
 		tx.advance_weather()
 	}
+	if !tx.world.nether && tx.world.weather == .thunder { tx.tick_thunder() }
 	if tx.world.rules.daylight_cycle && tx.world.time < max_i64 {
 		tx.world.time++
 	}

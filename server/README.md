@@ -64,3 +64,7 @@ reduces damage and loses durability. Lethal damage returns the player
 to spawn with full health. Unless keepinventory is enabled, players drop
 their items and up to 100 experience points. Uncollected drops expire
 after 6000 ticks.
+
+Thunderstorms can strike exposed ground near players. Lightning damages
+nearby creatures, turns pigs into zombie pigmen and villagers into witches,
+and can start fires when fire ticks are enabled.

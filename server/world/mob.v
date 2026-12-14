@@ -88,6 +88,11 @@ fn (tx &Tx) walkable(pos BlockPos) bool {
 
 fn (mut m Mob) tick(mut tx Tx, current i64) {
 	m.age++
+	if m.kind.name == 'lightning_bolt' {
+		if m.age == 1 { tx.strike(m.position) }
+		if m.age >= 4 { tx.remove(m.id_) or {} }
+		return
+	}
 	if m.kind.name in ['item', 'xp_orb'] {
 		m.tick_pickup(mut tx)
 		return
