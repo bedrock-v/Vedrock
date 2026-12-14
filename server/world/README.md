@@ -36,6 +36,14 @@ ticks and can spread to adjacent fuel. Ignition and redstone can prime
 TNT. Its fuse lasts 80 ticks. Explosions affect loaded blocks and entities.
 Players can place held blocks and vehicles, and throw snowballs.
 
+## Nether travel
+
+Light a rectangular obsidian frame with flint and steel. Creative players
+transfer immediately. Other players must stay inside for 80 ticks.
+Horizontal coordinates scale by eight. A nearby return trip uses the
+original portal. The Nether uses a flat netherrack floor and a bedrock
+ceiling. A blocked landing falls back to the destination spawn.
+
 Each world runs a single thread. That thread is the only one that touches the
 world's state and it reaches it through a `Tx` constructed on the thread itself.
 Nothing else gets a live world: callers queue work with `submit`, `call` or

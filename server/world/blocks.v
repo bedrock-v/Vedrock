@@ -28,7 +28,10 @@ mut:
 // loaded.
 pub fn (tx &Tx) block(pos BlockPos, layer int) ?u32 {
 	tx.ensure_live()
-	if !in_height(pos) || layer !in [0, 1] {
+	if !in_height(pos) || (tx.world.nether && (pos.y < 0 || pos.y >= 128)) || layer !in [
+		0,
+		1,
+	] {
 		return none
 	}
 	col := tx.world.chunks[column_key(chunk_of(pos))] or { return none }
@@ -44,6 +47,7 @@ pub fn (tx &Tx) block(pos BlockPos, layer int) ?u32 {
 // wait for them.
 pub fn (mut tx Tx) set_block(pos BlockPos, layer int, id u32) ! {
 	tx.ensure_live()
+	if tx.world.nether && (pos.y < 0 || pos.y >= 128) { return error('Outside the Nether') }
 	if !in_height(pos) {
 		return error('y ${pos.y} is outside the world, ${chunk.min_y} to ${chunk.max_y}')
 	}

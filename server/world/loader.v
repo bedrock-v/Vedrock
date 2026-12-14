@@ -147,7 +147,7 @@ fn (mut l Loader) view(pos chunk.Pos, mut col Column) LoadedChunk {
 	// A block changed since the chunk was last made into bytes.
 	if col.encoded.len == 0 {
 		col.chunk.compact()
-		col.encoded, col.sub_chunks = col.chunk.encode()
+		col.encoded, col.sub_chunks = col.chunk.encode_dimension(col.nether)
 	}
 	col.viewers << l
 	l.loaded[column_key(pos)] = pos

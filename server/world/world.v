@@ -29,18 +29,19 @@ mut:
 // one that touches the world's state.
 pub struct Runtime {
 mut:
-	name_    string
-	tasks    chan Task
-	entities map[u64]&Handle
-	containers map[string]&Container
-	next_stack_id i32
-	next_mob u64 = u64(1) << 32
-	block_ticks map[string]BlockTick
-	board &scoreboard.Registry = scoreboard.new_registry()
+	name_          string
+	nether         bool
+	tasks          chan Task
+	entities       map[u64]&Handle
+	containers     map[string]&Container
+	next_stack_id  i32
+	next_mob       u64 = u64(1) << 32
+	block_ticks    map[string]BlockTick
+	board          &scoreboard.Registry = scoreboard.new_registry()
 	board_revision u64
 	// chunks holds every chunk the world has loaded by column_key. Only the
 	// actor touches it.
-	chunks    map[u64]&Column
+	chunks map[u64]&Column
 	// blocks are the block states the world's chunks are made of.
 	blocks    &block.Registry
 	generator Generator
@@ -82,6 +83,7 @@ struct Task {
 @[params]
 pub struct Config {
 pub:
+	nether       bool
 	weather_seed u64 = u64(time.now().unix_nano())
 	// generator fills the chunks the world has never had.
 	generator Generator = NopGenerator{}
@@ -110,6 +112,7 @@ pub fn start_manual(name string, cfg Config) &Runtime {
 
 fn start_runtime(name string, cfg Config, queue int) &Runtime {
 	mut wr := &Runtime{
+		nether:       cfg.nether
 		weather_seed: cfg.weather_seed
 		name_:        name
 		tasks:        chan Task{cap: queue_cap}

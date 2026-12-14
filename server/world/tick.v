@@ -52,7 +52,7 @@ fn (mut tx Tx) tick() {
 	tx.world.current_tick++
 	tx.tick_blocks()
 	tx.tick_containers()
-	if tx.world.rules.weather_cycle {
+	if !tx.world.nether && tx.world.rules.weather_cycle {
 		tx.advance_weather()
 	}
 	if tx.world.rules.daylight_cycle && tx.world.time < max_i64 {

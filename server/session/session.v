@@ -1,6 +1,7 @@
 module session
 
 import math
+import sync
 import sync.stdatomic
 import time
 import bedrock_v.protocol
@@ -41,6 +42,9 @@ mut:
 	visible           map[u64][3]f32
 	riding            u64
 	last_hit          i64 = -10
+	portal_since      i64 = -1
+	waiting_dimension bool
+	landing           bool
 	advancements      advancement.Progress
 	replies           []protocol.Packet
 	board_revision    u64
@@ -100,13 +104,18 @@ mut:
 	player    world.Ref[Player]
 	// loader is what the player sees of its world. It is only touched inside
 	// a transaction on that world.
-	loader    &world.Loader
-	last_sync ?world.Environment
-	stopped   &stdatomic.AtomicVal[bool] = stdatomic.new_atomic[bool](false)
+	loader      &world.Loader
+	dimensions  []&world.Runtime
+	dimension   int
+	switch_lock &sync.Mutex = sync.new_mutex()
+	return_pos  ?[3]f32
+	last_sync   ?world.Environment
+	stopped     &stdatomic.AtomicVal[bool] = stdatomic.new_atomic[bool](false)
 }
 
 // ChunkView is what a tick found to send.
 struct ChunkView {
+	travel      bool
 	replies     []protocol.Packet
 	environment world.Environment
 	position    [3]f32
@@ -173,12 +182,14 @@ fn (mut s Session) send_chunks() ! {
 		changed := if _ := loader.take_radius_change() { true } else { false }
 		chunks := loader.load(mut tx, chunks_per_tick)
 		mut player := unsafe { e }
+		travel := player.portal_ready(mut tx)
 		player.sync_window(mut tx)
 		player.sync_board(tx)
 		player.sync_mobs(tx, loader.radius())
 		replies := player.replies.clone()
 		player.replies.clear()
 		return ChunkView{
+			travel:         travel
 			replies:        replies
 			environment:    tx.environment()
 			position:       e.position
@@ -189,6 +200,10 @@ fn (mut s Session) send_chunks() ! {
 			blocks:         loader.take_block_updates(tx)
 		}
 	})!
+	if view.travel && s.dimensions.len == 2 {
+		s.change_dimension(view)!
+		return
+	}
 	mut out := []protocol.Packet{cap: 2 + view.chunks.len + view.blocks.len}
 	s.sync_environment(view.environment, mut out)
 	out << view.replies
@@ -209,6 +224,7 @@ fn (mut s Session) send_chunks() ! {
 	}
 	for c in view.chunks {
 		out << &packets.LevelChunkPacket{
+			dimension_id:          s.dimension
 			chunk_position:        types.ChunkPos{
 				x: i32(c.pos.x)
 				z: i32(c.pos.z)
@@ -244,6 +260,8 @@ fn (mut s Session) send_chunks() ! {
 // Chat, commands and forms act on players in other worlds, which needs a
 // transaction on each of those worlds. They are handled elsewhere.
 fn (mut s Session) handle_packet(p protocol.Packet) ! {
+	s.switch_lock.lock()
+	defer { s.switch_lock.unlock() }
 	mut loader := s.loader
 	world.call_ref[Player, bool](s.player, 'session.packet', fn [p, mut loader] (mut tx world.Tx, e &Player) !bool {
 		mut pl := unsafe { e }
@@ -255,6 +273,14 @@ fn (mut s Session) handle_packet(p protocol.Packet) ! {
 // dispatch hands a packet to its handler. It runs on the world's thread, inside
 // the transaction it is given.
 fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.Packet) ! {
+	if p is packets.PlayerActionPacket && p.action == .change_dimension_ack {
+		if pl.waiting_dimension {
+			pl.waiting_dimension = false
+			pl.replies << &packets.PlayStatusPacket{ status: .player_spawn }
+		}
+		return
+	}
+	if pl.waiting_dimension || pl.landing { return }
 	if pl.replies.len > 64 {
 		return error('Client is sending too many requests')
 	}

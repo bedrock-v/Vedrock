@@ -7,6 +7,7 @@ import server.world.chunk
 pub struct Column {
 mut:
 	chunk chunk.Chunk
+	nether bool
 	// encoded is the chunk as it is sent, shared by everyone it is sent to. A
 	// block change empties it and the next loader to take the chunk makes it
 	// again.

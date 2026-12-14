@@ -10,6 +10,7 @@ import server.network.protover
 import server.network.rcon
 import server.session
 import server.world
+import server.world.generator
 
 // accept_poll is how long a wait for a logged-in client lasts before the
 // accept loop looks at whether the server is still running.
@@ -34,6 +35,7 @@ mut:
 	// One passed in Config is the caller's.
 	verifier  ?&network.OidcVerifier
 	overworld &world.Runtime
+	nether    &world.Runtime
 	// loops is held by the accept loop of each listener. An accept loop waits for
 	// the clients it accepted before it lets go and this covers every thread the
 	// server started.
@@ -107,6 +109,10 @@ pub fn new(cfg Config) !&Server {
 		listener_context: ctx
 		verifier:         owned
 		overworld:        world.start(cfg.world_name, generator: cfg.generator)
+		nether:           world.start(cfg.world_name + '_nether',
+			generator: generator.Nether{}
+			nether:    true
+		)
 	}
 	if cfg.query_address != '' {
 		mut responder := query.listen(cfg.query_address, srv) or {
@@ -238,6 +244,7 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 		return
 	}
 	mut sess := session.new_session(mut conn, h, radius)
+	sess.bind_dimensions(s.overworld, s.nether)
 	sess.run()
 	// The client is gone or the session gave up on it.
 	mut left := 'vedrock: ${client.identity.display_name} left after ${conn.reads()} messages, ${conn.dropped()} packets dropped'
@@ -246,7 +253,7 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 		left += ' (${drops})'
 	}
 	eprintln(left)
-	world.call[bool](mut s.overworld, 'server.quit', fn [id] (mut tx world.Tx) !bool {
+	world.call_ref[session.Player, bool](world.ref[session.Player](h), 'server.quit', fn [id] (mut tx world.Tx, e &session.Player) !bool {
 		tx.remove(id) or { return error('player ${id} had already left') }
 		return true
 	}) or {}
@@ -286,6 +293,7 @@ pub fn (mut s Server) close() {
 		verifier.close()
 	}
 	s.overworld.close()
+	s.nether.close()
 	s.stopped.close()
 }
 

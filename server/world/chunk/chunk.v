@@ -113,12 +113,18 @@ pub fn (mut c Chunk) compact() {
 // chunks that is: the sub chunks up to the highest one holding anything, the
 // biomes of every section and the border blocks.
 pub fn (c &Chunk) encode() ([]u8, int) {
-	mut count := c.sections.len
-	for count > 0 && c.empty(c.sections[count - 1]) {
+	return c.encode_dimension(false)
+}
+
+pub fn (c &Chunk) encode_dimension(nether bool) ([]u8, int) {
+	first := if nether { -min_y >> 4 } else { 0 }
+	limit := if nether { first + 8 } else { c.sections.len }
+	mut count := limit
+	for count > first && c.empty(c.sections[count - 1]) {
 		count--
 	}
 	mut w := serializer.new_writer()
-	for i in 0 .. count {
+	for i in first .. count {
 		sub := c.sections[i]
 		w.u8(sub_chunk_version)
 		w.u8(u8(sub.layers.len))
@@ -127,9 +133,9 @@ pub fn (c &Chunk) encode() ([]u8, int) {
 			c.write_storage(mut w, layer, true)
 		}
 	}
-	for i, biomes in c.biomes {
+	for i, biomes in c.biomes[first..limit] {
 		// 0x7f in the bits says the section has the same biomes as the one below.
-		if i > 0 && biomes.same(c.biomes[i - 1]) {
+		if i > 0 && biomes.same(c.biomes[first + i - 1]) {
 			w.u8(0x7f << 1 | 1)
 		} else {
 			c.write_storage(mut w, biomes, false)
@@ -137,7 +143,7 @@ pub fn (c &Chunk) encode() ([]u8, int) {
 	}
 	// No border blocks.
 	w.u8(0)
-	return w.bytes(), count
+	return w.bytes(), count - first
 }
 
 // empty reports whether a section holds nothing but air. A section that held a

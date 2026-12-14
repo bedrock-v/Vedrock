@@ -4,6 +4,32 @@ import server.world.block
 
 const portal_max_size = 21
 
+pub fn (tx &Tx) portal(pos BlockPos) bool {
+	return tx.name_at(pos) == 'minecraft:portal'
+}
+
+pub fn (mut tx Tx) arrival_portal(pos BlockPos) bool {
+	if tx.portal(pos) { return true }
+	if tx.name_at(pos) == '' { return false }
+	obsidian := tx.world.blocks.first('minecraft:obsidian') or { return false }
+	for x in -1 .. 3 {
+		for y in -1 .. 4 {
+			p := BlockPos{pos.x + x, pos.y + y, pos.z}
+			if tx.name_at(p) == '' { return false }
+			if y >= 0 && tx.name_at(p) !in ['minecraft:air', 'minecraft:obsidian', 'minecraft:portal'] {
+				return false
+			}
+		}
+	}
+	for x in -1 .. 3 {
+		for y in -1 .. 4 {
+			id := if x in [-1, 2] || y in [-1, 3] { obsidian } else { tx.world.blocks.air }
+			tx.set_block(BlockPos{pos.x + x, pos.y + y, pos.z}, 0, id) or { return false }
+		}
+	}
+	return tx.light_portal(pos)
+}
+
 fn block_at(tx &Tx, x int, y int, z int) int {
 	return BlockPos{x, y, z}.id(tx)
 }

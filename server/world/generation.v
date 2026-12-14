@@ -15,7 +15,7 @@ fn (mut wr Runtime) generate_loop() {
 		mut c := chunk.new(wr.blocks)
 		wr.generator.generate_chunk(pos, mut c)
 		c.compact()
-		encoded, sub_chunks := c.encode()
+		encoded, sub_chunks := c.encode_dimension(wr.nether)
 		wr.submit('world.chunk_generated', fn [pos, c, encoded, sub_chunks] (mut tx Tx) {
 			tx.chunk_generated(pos, c, encoded, sub_chunks)
 		}) or {}
@@ -32,7 +32,8 @@ fn (mut tx Tx) request_chunk(pos chunk.Pos, l &Loader) bool {
 		return true
 	}
 	select {
-		tx.world.jobs <- pos {}
+		tx.world.jobs <- pos {
+		}
 		else {
 			return false
 		}
@@ -49,6 +50,7 @@ fn (mut tx Tx) chunk_generated(pos chunk.Pos, c chunk.Chunk, encoded []u8, sub_c
 	tx.world.requests.delete(key)
 	mut col := tx.world.chunks[key] or {
 		fresh := &Column{
+			nether:     tx.world.nether
 			chunk:      c
 			encoded:    encoded
 			sub_chunks: sub_chunks
