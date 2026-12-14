@@ -4,6 +4,7 @@ import sync
 import sync.stdatomic
 import time
 import server.world.block
+import server.scoreboard
 import server.world.chunk
 
 // queue_cap is how many tasks may wait for the actor before a caller has to
@@ -33,6 +34,8 @@ mut:
 	entities map[u64]&Handle
 	containers map[string]&Container
 	next_stack_id i32
+	board &scoreboard.Registry = scoreboard.new_registry()
+	board_revision u64
 	// chunks holds every chunk the world has loaded by column_key. Only the
 	// actor touches it.
 	chunks    map[u64]&Column
@@ -311,6 +314,21 @@ pub fn (tx &Tx) entity(id u64) ?Entity {
 }
 
 // count is how many entities this world holds.
+pub fn (tx &Tx) scoreboard() &scoreboard.Registry {
+	tx.ensure_live()
+	return tx.world.board
+}
+
+pub fn (tx &Tx) board_revision() u64 {
+	tx.ensure_live()
+	return tx.world.board_revision
+}
+
+pub fn (mut tx Tx) update_board() {
+	tx.ensure_live()
+	tx.world.board_revision++
+}
+
 pub fn (tx &Tx) count() int {
 	tx.ensure_live()
 	return tx.world.entities.len

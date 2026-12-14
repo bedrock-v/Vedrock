@@ -20,3 +20,10 @@ loaded chunks. The server reads item IDs from the bundled item palette.
 Inventory transfers support taking, placing and swapping plain stacks.
 Furnaces, smokers and blast furnaces consume fuel while loaded and award
 experience on collection. Container contents and inventories live in memory.
+
+## Scoreboards
+
+Use `scoreboard objectives` to add, remove, list or display dummy objectives.
+`scoreboard players` accepts set, add, remove and reset. The display slots
+are sidebar, list and belowname. Manage membership and team options through
+`scoreboard teams`. Each world keeps its own scoreboard.

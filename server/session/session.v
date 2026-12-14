@@ -37,6 +37,8 @@ pub struct Player {
 	name_ string
 mut:
 	replies         []protocol.Packet
+	board_revision u64
+	displays []string
 	inventory       []item.Stack = []item.Stack{len: 37}
 	window          ?world.BlockPos
 	window_revision u64
@@ -157,6 +159,7 @@ fn (mut s Session) send_chunks() ! {
 		chunks := loader.load(mut tx, chunks_per_tick)
 		mut player := unsafe { e }
 		player.sync_window(mut tx)
+		player.sync_board(tx)
 		replies := player.replies.clone()
 		player.replies.clear()
 		return ChunkView{
