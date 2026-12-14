@@ -71,7 +71,7 @@ fn (mut pl Player) interact_mob(mut tx world.Tx, data types.UseItemOnEntityTrans
 			if mob.kind.category == .monster {
 				pl.record(.mob_killed, 'minecraft:' + mob.kind.name)
 			}
-			if pl.game_type != .creative {
+			if pl.game_type != .creative && tx.game_rules().do_mob_loot {
 				pl.award(if mob.kind.category == .monster { f32(5) } else { f32(1) })
 				drop := match mob.kind.name {
 					'cow' { 'beef' }

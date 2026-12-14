@@ -27,12 +27,6 @@ pub fn (tx &Tx) time_changes() u64 {
 	return tx.world.time_changes
 }
 
-pub struct GameRules {
-pub:
-	daylight_cycle bool = true
-	weather_cycle  bool = true
-}
-
 pub fn (tx &Tx) game_rules() GameRules {
 	tx.ensure_live()
 	return tx.world.rules

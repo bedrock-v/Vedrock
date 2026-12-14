@@ -1,6 +1,7 @@
 module server
 
 import rand
+import os
 import sync
 import sync.stdatomic
 import time
@@ -59,6 +60,10 @@ mut:
 
 // new binds the configured listeners and brings up the world players join.
 pub fn new(cfg Config) !&Server {
+	mut metadata := ?world.Metadata(none)
+	if cfg.metadata_path != '' && os.exists(cfg.metadata_path) {
+		metadata = world.read_metadata(cfg.metadata_path)!
+	}
 	protover.new_set(cfg.login.protocol_ids)!
 	if cfg.listeners.len == 0 {
 		return error('a server with no listeners would accept nobody')
@@ -108,7 +113,11 @@ pub fn new(cfg Config) !&Server {
 		logins:           logins
 		listener_context: ctx
 		verifier:         owned
-		overworld:        world.start(cfg.world_name, generator: cfg.generator)
+		overworld:        world.start(cfg.world_name,
+			generator:     cfg.generator
+			metadata:      metadata
+			metadata_path: cfg.metadata_path
+		)
 		nether:           world.start(cfg.world_name + '_nether',
 			generator: generator.Nether{}
 			nether:    true

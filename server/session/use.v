@@ -90,7 +90,7 @@ fn (mut pl Player) consume(slot int) {
 }
 
 pub fn (mut pl Player) tick(mut tx world.Tx, current i64) {
-	if current % 10 != 0 { return }
+	if current % 10 != 0 || !tx.game_rules().fire_damage { return }
 	id := tx.block(world.at(pl.position), 0) or { return }
 	if block.vanilla().state(id).name in ['minecraft:fire', 'minecraft:lava'] {
 		pl.hurt(mut tx, 2, 'fire')

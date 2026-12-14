@@ -17,18 +17,18 @@ fn (mut s Session) sync_environment(env world.Environment, mut out []protocol.Pa
 		}
 	}
 	if rules_changed {
+		mut list := []types.GameRuleChanged{}
+		for name, value in env.rules.values() {
+			mut entry := types.GameRuleChanged{ rule_name: name }
+			match value {
+				bool { entry.rule_type = types.GameRuleBool{ value: value } }
+				int { entry.rule_type = types.GameRuleInt{ value: value } }
+			}
+			list << entry
+		}
 		out << &packets.GameRulesChangedPacket{
 			rules_data: types.GameRulesChangedPacketData{
-				rules_list: [
-					types.GameRuleChanged{
-						rule_name: 'dodaylightcycle'
-						rule_type: types.GameRuleBool{ value: env.rules.daylight_cycle }
-					},
-					types.GameRuleChanged{
-						rule_name: 'doweathercycle'
-						rule_type: types.GameRuleBool{ value: env.rules.weather_cycle }
-					},
-				]
+				rules_list: list
 			}
 		}
 	}

@@ -48,6 +48,10 @@ fn (mut tx Tx) tick_blocks() {
 		if task.pos.id(tx) != task.id { continue }
 		match tx.name_at(task.pos) {
 			'minecraft:fire' {
+				if !tx.world.rules.do_fire_tick {
+					tx.schedule(task.pos, task.id, 30)
+					continue
+				}
 				tx.tick_fire(task.pos, task.id)
 				continue
 			}

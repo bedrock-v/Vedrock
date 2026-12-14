@@ -3,7 +3,10 @@
 Set `Config.operator_uuids` to the UUIDs of trusted Xbox accounts. Only
 authenticated operators can change or query world settings. The server
 accepts `time set|add|query`, `weather clear|rain|thunder [seconds]`,
-`weather query` and `gamerule [name] [true|false]`. Use `help` to list commands.
+`weather query` and `gamerule [name] [value]`. Use `help` to list commands.
+Use `gamerule` to list the available rules. The server checks daylight,
+weather, mob spawning, mob loot, fire ticks and fire damage. Some other
+rules are only stored and advertised to clients.
 
 ## Remote console
 

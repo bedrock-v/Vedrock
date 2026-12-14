@@ -10,7 +10,9 @@ send the time on join, after a change and every 200 ticks.
 Use `server.overworld()` to reach the running world. In a transaction,
 `tx.game_rules()` reads its rules and `tx.set_game_rules(rules)` replaces them.
 Both cycles default to enabled. Pausing daylight still allows explicit time
-changes. Rules and clock values are held in memory.
+changes. Set `server.Config.metadata_path` to a dedicated JSON file to
+restore the overworld clock, game rules and weather on startup and save
+them on clean shutdown. An empty path keeps these settings in memory.
 
 `tx.weather()` returns clear skies, rain or thunder. Use
 `tx.set_weather(weather, ticks)` with a positive duration or zero to choose

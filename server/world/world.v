@@ -31,6 +31,7 @@ pub struct Runtime {
 mut:
 	name_          string
 	nether         bool
+	metadata_path  string
 	tasks          chan Task
 	entities       map[u64]&Handle
 	containers     map[string]&Container
@@ -83,8 +84,10 @@ struct Task {
 @[params]
 pub struct Config {
 pub:
-	nether       bool
-	weather_seed u64 = u64(time.now().unix_nano())
+	nether        bool
+	metadata_path string
+	metadata      ?Metadata
+	weather_seed  u64 = u64(time.now().unix_nano())
 	// generator fills the chunks the world has never had.
 	generator Generator = NopGenerator{}
 	// chunk_unload_interval is how often chunks nobody views are dropped. A
@@ -112,19 +115,28 @@ pub fn start_manual(name string, cfg Config) &Runtime {
 
 fn start_runtime(name string, cfg Config, queue int) &Runtime {
 	mut wr := &Runtime{
-		nether:       cfg.nether
-		weather_seed: cfg.weather_seed
-		name_:        name
-		tasks:        chan Task{cap: queue_cap}
-		entities:     map[u64]&Handle{}
-		chunks:       map[u64]&Column{}
-		blocks:       block.vanilla()
-		generator:    cfg.generator
-		spawn:        cfg.generator.default_spawn()
-		sweep_every:  i64(cfg.chunk_unload_interval / tick_interval)
-		requests:     map[u64][]&Loader{}
-		jobs:         chan chunk.Pos{cap: queue}
-		done:         chan bool{cap: 1}
+		nether:        cfg.nether
+		metadata_path: cfg.metadata_path
+		weather_seed:  cfg.weather_seed
+		name_:         name
+		tasks:         chan Task{cap: queue_cap}
+		entities:      map[u64]&Handle{}
+		chunks:        map[u64]&Column{}
+		blocks:        block.vanilla()
+		generator:     cfg.generator
+		spawn:         cfg.generator.default_spawn()
+		sweep_every:   i64(cfg.chunk_unload_interval / tick_interval)
+		requests:      map[u64][]&Loader{}
+		jobs:          chan chunk.Pos{cap: queue}
+		done:          chan bool{cap: 1}
+	}
+	if data := cfg.metadata {
+		wr.time = data.clock
+		wr.current_tick = data.ticks
+		wr.rules = data.rules
+		wr.weather = data.weather
+		wr.weather_ticks = data.remaining
+		wr.weather_seed = data.seed
 	}
 	spawn wr.run()
 	for _ in 0 .. if cfg.chunk_workers > 0 { cfg.chunk_workers } else { 1 } {
@@ -259,6 +271,7 @@ pub fn (mut wr Runtime) close() {
 	wr.queueing.unlock()
 	_ := <-wr.done or { false }
 	wr.jobs.close()
+	wr.write_metadata() or { eprintln('vedrock: could not save world settings: ${err}') }
 	for worker in wr.workers {
 		worker.wait()
 	}

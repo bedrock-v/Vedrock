@@ -127,24 +127,17 @@ fn weather(mut tx world.Tx, args []string) !string {
 
 fn rule(mut tx world.Tx, args []string) !string {
 	if args.len == 1 {
-		return 'dodaylightcycle, doweathercycle'
+		return tx.game_rules().values().keys().join(', ')
 	}
-	if args.len > 3 || (args.len == 3 && args[2] !in ['true', 'false']) {
-		return error('Usage: gamerule name [true|false]')
+	if args.len > 3 {
+		return error('Usage: gamerule name [value]')
 	}
-	rules := tx.game_rules()
-	current := match args[1] {
-		'dodaylightcycle' { rules.daylight_cycle }
-		'doweathercycle' { rules.weather_cycle }
-		else { return error('Unknown game rule') }
-	}
+	mut rules := tx.game_rules()
+	current := rules.values()[args[1]] or { return error('Unknown game rule') }
 	if args.len == 2 {
 		return current.str()
 	}
-	value := args[2] == 'true'
-	tx.set_game_rules(world.GameRules{
-		daylight_cycle: if args[1] == 'dodaylightcycle' { value } else { rules.daylight_cycle }
-		weather_cycle:  if args[1] == 'doweathercycle' { value } else { rules.weather_cycle }
-	})
-	return value.str()
+	rules.set(args[1], args[2])!
+	tx.set_game_rules(rules)
+	return args[2]
 }

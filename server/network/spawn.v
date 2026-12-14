@@ -109,6 +109,19 @@ fn (mut c Conn) read_until_chunk_radius() !int {
 	return 0
 }
 
+fn legacy_rules(rules world.GameRules) types.GameRuleLegacyData {
+	mut list := []types.GameRuleLegacyChanged{}
+	for name, value in rules.values() {
+		mut entry := types.GameRuleLegacyChanged{ rule_name: name }
+		match value {
+			bool { entry.rule_type = types.GameRuleBool{ value: value } }
+			int { entry.rule_type = types.GameRuleInt{ value: value } }
+		}
+		list << entry
+	}
+	return types.GameRuleLegacyData{ rules_list: list }
+}
+
 fn start_game_packet(data GameData) &packets.StartGamePacket {
 	return &packets.StartGamePacket{
 		current_level_time:            u64(data.environment.time)
@@ -133,18 +146,7 @@ fn start_game_packet(data GameData) &packets.StartGamePacket {
 			} else {
 				i32(data.environment.time % world.day_length)
 			}
-			rule_data:                    types.GameRuleLegacyData{
-				rules_list: [
-					types.GameRuleLegacyChanged{
-						rule_name: 'dodaylightcycle'
-						rule_type: types.GameRuleBool{ value: data.environment.rules.daylight_cycle }
-					},
-					types.GameRuleLegacyChanged{
-						rule_name: 'doweathercycle'
-						rule_type: types.GameRuleBool{ value: data.environment.rules.weather_cycle }
-					},
-				]
-			}
+			rule_data:                    legacy_rules(data.environment.rules)
 			generator_type:               .overworld
 			game_type:                    data.game_type
 			game_difficulty:              .normal
