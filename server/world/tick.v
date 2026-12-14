@@ -50,6 +50,9 @@ pub fn (mut wr Runtime) advance_tick() ! {
 // tick advances the world by one tick and ticks everything in it.
 fn (mut tx Tx) tick() {
 	tx.world.current_tick++
+	if tx.world.rules.weather_cycle {
+		tx.advance_weather()
+	}
 	if tx.world.rules.daylight_cycle && tx.world.time < max_i64 {
 		tx.world.time++
 	}

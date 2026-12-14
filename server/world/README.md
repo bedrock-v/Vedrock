@@ -12,6 +12,11 @@ Use `server.overworld()` to reach the running world. In a transaction,
 Both cycles default to enabled. Pausing daylight still allows explicit time
 changes. Rules and clock values are held in memory.
 
+`tx.weather()` returns clear skies, rain or thunder. Use
+`tx.set_weather(weather, ticks)` with a positive duration or zero to choose
+a duration from the world seed for weather. Disabling the weather cycle
+pauses the timer. Sessions receive weather on join and whenever it changes.
+
 Each world runs a single thread. That thread is the only one that touches the
 world's state and it reaches it through a `Tx` constructed on the thread itself.
 Nothing else gets a live world: callers queue work with `submit`, `call` or

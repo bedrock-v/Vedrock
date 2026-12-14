@@ -46,6 +46,7 @@ pub fn (mut tx Tx) set_game_rules(rules GameRules) {
 pub struct Environment {
 pub:
 	rules GameRules
+	weather Weather
 	time i64
 	tick i64
 	time_changes u64
@@ -54,6 +55,7 @@ pub:
 pub fn (tx &Tx) environment() Environment {
 	return Environment{
 		rules: tx.game_rules()
+		weather: tx.weather()
 		time: tx.time()
 		tick: tx.current_tick()
 		time_changes: tx.time_changes()

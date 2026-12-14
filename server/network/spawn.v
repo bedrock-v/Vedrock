@@ -121,6 +121,8 @@ fn start_game_packet(data GameData) &packets.StartGamePacket {
 		position:                      [f32(data.spawn[0]) + 0.5, f32(data.spawn[1]) + eye_height,
 			f32(data.spawn[2]) + 0.5]!
 		settings:                      types.LevelSettings{
+			rain_level: if data.environment.weather != .clear { 1.0 } else { 0.0 }
+			lightning_level: if data.environment.weather == .thunder { 1.0 } else { 0.0 }
 			day_cycle_stop_time: if data.environment.rules.daylight_cycle { -1 } else { i32(data.environment.time % world.day_length) }
 			rule_data: types.GameRuleLegacyData{
 				rules_list: [

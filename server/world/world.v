@@ -52,6 +52,9 @@ mut:
 	time i64
 	time_changes u64
 	rules GameRules
+	weather Weather
+	weather_ticks int
+	weather_seed u64
 	// actor holds the thread id of the actor once it is running.
 	actor  &stdatomic.AtomicVal[u64] = stdatomic.new_atomic[u64](0)
 	closed &stdatomic.AtomicVal[u64] = stdatomic.new_atomic[u64](0)
@@ -72,6 +75,7 @@ struct Task {
 @[params]
 pub struct Config {
 pub:
+	weather_seed u64 = u64(time.now().unix_nano())
 	// generator fills the chunks the world has never had.
 	generator Generator = NopGenerator{}
 	// chunk_unload_interval is how often chunks nobody views are dropped. A
@@ -99,6 +103,7 @@ pub fn start_manual(name string, cfg Config) &Runtime {
 
 fn start_runtime(name string, cfg Config, queue int) &Runtime {
 	mut wr := &Runtime{
+		weather_seed: cfg.weather_seed
 		name_:     name
 		tasks:     chan Task{cap: queue_cap}
 		entities:  map[u64]&Handle{}
