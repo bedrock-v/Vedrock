@@ -26,7 +26,7 @@ fn container_kind(name string) string {
 
 pub fn (mut tx Tx) stack(name string, count int) !item.Stack {
 	tx.ensure_live()
-	if count < 1 || count > 64 || (item.numeric(name) or { 0 }) == 0 {
+	if count < 1 || count > item.stack_limit(name) || (item.numeric(name) or { 0 }) == 0 {
 		return error('Invalid item or count')
 	}
 	if tx.world.next_stack_id == max_i32 {

@@ -7,6 +7,8 @@ import server.entity
 pub interface Visitor {
 	Entity
 	location() [3]f32
+mut:
+	hurt(mut tx Tx, amount f32, cause string)
 }
 
 pub struct Mob {
@@ -92,6 +94,7 @@ fn (mut m Mob) tick(mut tx Tx, current i64) {
 	if m.kind.name in ['boat', 'minecart', 'tnt', 'snowball'] { return }
 	if current % 20 == 0 {
 		mut nearest := f32(1e9)
+		mut victim := u64(0)
 		mut target := m.position
 		for _, h in tx.world.entities {
 			v := h.entity
@@ -100,6 +103,7 @@ fn (mut m Mob) tick(mut tx Tx, current i64) {
 				if d < nearest && (m.owner == 0 || v.id() == m.owner) {
 					nearest = d
 					target = v.location()
+					victim = v.id()
 				}
 			}
 		}
@@ -108,9 +112,14 @@ fn (mut m Mob) tick(mut tx Tx, current i64) {
 			return
 		}
 		if m.kind.movement == .stationary { return }
+		if m.kind.category == .monster && nearest <= 3 && victim != 0 {
+			mut player := tx.entity(victim) or { return }
+			if mut player is Visitor { player.hurt(mut tx, m.kind.damage, 'mob') }
+		}
 		if (m.kind.category == .monster || m.owner != 0) && nearest < 32 * 32 {
 			scale := if nearest > 2 { m.kind.speed / math.sqrtf(nearest) } else { f32(0) }
-			m.velocity = [(target[0] - m.position[0]) * scale, f32(0), (target[2] - m.position[2]) * scale]!
+			m.velocity = [(target[0] - m.position[0]) * scale, f32(0),
+				(target[2] - m.position[2]) * scale]!
 		} else {
 			m.velocity = [(rand.f32() - 0.5) * m.kind.speed, f32(0), (rand.f32() - 0.5) * m.kind.speed]!
 		}

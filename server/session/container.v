@@ -68,9 +68,10 @@ fn (mut pl Player) close_window(server bool) {
 fn descriptor(stack item.Stack) types.NetworkItemStackDescriptorV2 {
 	if stack.count == 0 { return types.NetworkItemStackDescriptorV2{} }
 	mut raw := []u8{}
-	if stack.enchants.len > 0 {
+	if stack.enchants.len > 0 || stack.damage > 0 {
 		mut tag := nbt.new_compound()
-		tag.set('ench', enchant.ench_nbt(stack.enchants))
+		if stack.enchants.len > 0 { tag.set('ench', enchant.ench_nbt(stack.enchants)) }
+		if stack.damage > 0 { tag.set('Damage', nbt.Tag(i32(stack.damage))) }
 		raw = nbt.encode(nbt.RootTag{ tag: tag }, encoding: .little_endian)
 	}
 	return types.NetworkItemStackDescriptorV2{
@@ -83,6 +84,7 @@ fn descriptor(stack item.Stack) types.NetworkItemStackDescriptorV2 {
 }
 
 fn (mut pl Player) sync_inventory() {
+	pl.sync_armor()
 	pl.replies << &packets.InventoryContentPacket{
 		inventory_id:        0
 		slots:               pl.inventory[..36].map(descriptor(it))

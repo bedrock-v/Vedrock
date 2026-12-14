@@ -5,7 +5,8 @@ import bedrock_v.protocol.types
 import server.item
 import server.world
 
-const window_start = 37
+const armor_start = 37
+const window_start = 41
 
 pub fn (mut pl Player) receive(stack item.Stack) ! {
 	if pl.replies.len >= 64 { return error('Inventory busy') }
@@ -26,6 +27,9 @@ fn slot(info types.ItemStackRequestSlotInfo, size int) !int {
 			if n >= 0 && n < 36 { return n }
 		}
 		.cursor_container { return 36 }
+		.armor_container {
+			if n >= 0 && n < 4 { return armor_start + n }
+		}
 		.enchanting_input_container {
 			if size == 2 { return window_start }
 		}
@@ -114,7 +118,7 @@ fn (mut pl Player) transfer(mut tx world.Tx, actions []types.ItemStackRequestAct
 		if swap {
 			stacks[a], stacks[b] = to, from
 		} else {
-			if amount < 1 || amount > from.count || to.count + amount > 64 || (to.count > 0 && (from.name != to.name || from.enchants.len > 0 || to.enchants.len > 0)) {
+			if amount < 1 || amount > from.count || to.count + amount > item.stack_limit(from.name) || (to.count > 0 && (from.name != to.name || from.enchants.len > 0 || to.enchants.len > 0)) {
 				return error('Invalid transfer')
 			}
 			stacks[a] = from.resized(from.count - amount)
@@ -128,6 +132,13 @@ fn (mut pl Player) transfer(mut tx world.Tx, actions []types.ItemStackRequestAct
 		}
 		touched[a] = src
 		touched[b] = dst
+	}
+	for i in armor_start .. window_start {
+		if stacks[i].count == 0 { continue }
+		piece := item.armor(stacks[i].name) or { return error('Invalid armor') }
+		if int(piece.slot) != i - armor_start || stacks[i].count != 1 {
+			return error('Invalid armor slot')
+		}
 	}
 	if size == 2 {
 		input, lapis := stacks[window_start], stacks[window_start + 1]

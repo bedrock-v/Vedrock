@@ -38,6 +38,7 @@ pub:
 	count    int
 	id       i32
 	enchants []enchant.Applied
+	damage int
 }
 
 pub fn numeric(name string) ?i16 {

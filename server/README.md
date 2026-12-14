@@ -49,3 +49,7 @@ held payment for the first matching offer the player can afford.
 Interact with a boat or minecart to ride it. Forward input steers the
 vehicle. Minecarts require rails. Mob deaths can grant loot, experience
 and advancement notifications. Progress is local to the session.
+
+Hostile mobs can hurt survival and adventure players. Equipped armor
+reduces damage and loses durability. Lethal damage returns the player
+to spawn with full health and their inventory intact.

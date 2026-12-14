@@ -45,7 +45,9 @@ mut:
 	replies           []protocol.Packet
 	board_revision    u64
 	displays          []string
-	inventory         []item.Stack = []item.Stack{len: 37}
+	inventory         []item.Stack = []item.Stack{len: window_start}
+	health f32 = 20
+	hurt_until i64
 	window            ?world.BlockPos
 	ender             &world.Container = &world.Container{ kind: 'ender_chest', slots: []item.Stack{len: 27} }
 	table             &world.Container = &world.Container{ kind: 'enchanting_table', slots: []item.Stack{len: 2} }
