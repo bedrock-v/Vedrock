@@ -142,7 +142,7 @@ fn register_defaults(mut r Registry) {
 		title:             'Monster Hunter'
 		description:       'Kill any hostile monster'
 		criteria:          {
-			'zombie': Criterion{.mob_killed, 'minecraft:zombie'}
+			'monster': Criterion{.mob_killed, ''}
 		}
 		reward_experience: 5
 	})

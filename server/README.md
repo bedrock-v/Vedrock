@@ -43,6 +43,11 @@ are sidebar, list and belowname. Manage membership and team options through
 
 ## Mining
 
+Players can use `/craft crafting_table`, `/craft wooden_pickaxe`,
+`/craft stone_pickaxe` and `/craft iron_pickaxe`. The command consumes
+four planks for a table or three matching materials and two sticks for
+a pickaxe. It records progress after the item enters the inventory.
+
 Survival mining uses the time since the player started breaking the
 block. Registered building blocks and ores check the pickaxe tier before
 dropping items. Silk Touch preserves the block and suppresses ore experience.

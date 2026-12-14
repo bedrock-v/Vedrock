@@ -9,7 +9,6 @@ import bedrock_v.protocol.packets
 import bedrock_v.protocol.types
 import bedrock_v.protocol.enums
 import server.network
-import server.command
 import server.item
 import server.advancement
 import server.world
@@ -319,7 +318,7 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 			return error('Command limit exceeded')
 		}
 		mut success := u32(1)
-		message := command.execute(mut tx, p.command, pl.operator) or {
+		message := pl.run_command(mut tx, p.command) or {
 			success = 0
 			err.msg()
 		}
