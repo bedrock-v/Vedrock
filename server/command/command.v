@@ -2,16 +2,57 @@ module command
 
 import strconv
 import server.world
+import server.world.block
+import server.item
+
+pub interface Recipient {
+	world.Entity
+	name() string
+mut:
+	receive(stack item.Stack) !
+}
+
+fn identifier(name string) string {
+	return if name.contains(':') { name } else { 'minecraft:' + name }
+}
+
+fn give(mut tx world.Tx, args []string) !string {
+	if args.len !in [3, 4] { return error('Usage: give player item [count]') }
+	count := if args.len == 4 { int(strconv.parse_int(args[3], 10, 32)!) } else { 1 }
+	for mut entity in tx.entities() {
+		if mut entity is Recipient {
+			if entity.name().to_lower() == args[1] {
+				entity.receive(tx.stack(identifier(args[2]), count)!)!
+				return 'Gave ${count} ${args[2]} to ${entity.name()}'
+			}
+		}
+	}
+	return error('Player not found')
+}
+
+fn set_block(mut tx world.Tx, args []string) !string {
+	if args.len != 5 { return error('Usage: setblock x y z block') }
+	pos := world.BlockPos{
+		x: int(strconv.parse_int(args[1], 10, 32)!)
+		y: int(strconv.parse_int(args[2], 10, 32)!)
+		z: int(strconv.parse_int(args[3], 10, 32)!)
+	}
+	id := block.vanilla().first(identifier(args[4])) or { return error('Unknown block') }
+	tx.set_block(pos, 0, id)!
+	return 'Block set'
+}
 
 pub fn execute(mut tx world.Tx, raw string, operator bool) !string {
 	args := raw.trim_space().trim_string_left('/').to_lower().fields()
 	if args.len == 0 || args[0] == 'help' {
-		return 'help, time, weather, gamerule'
+		return 'help, time, weather, gamerule, give, setblock'
 	}
 	if !operator {
 		return error('Operator permission required')
 	}
 	return match args[0] {
+		'give' { give(mut tx, args)! }
+		'setblock' { set_block(mut tx, args)! }
 		'time' { clock(mut tx, args)! }
 		'weather' { weather(mut tx, args)! }
 		'gamerule' { rule(mut tx, args)! }

@@ -50,6 +50,13 @@ pub fn (r &Registry) len() int {
 	return r.states.len
 }
 
+pub fn (r &Registry) first(name string) ?u32 {
+	for i, state in r.states {
+		if state.name == name { return u32(i) }
+	}
+	return none
+}
+
 // state is the state with an ID.
 pub fn (r &Registry) state(id u32) State {
 	return r.states[id]

@@ -12,3 +12,11 @@ RCON is disabled by default. Set `Config.rcon` to an `rcon.Config` with a TCP
 address and a nonempty password to enable it. Authenticated clients have
 console privileges. Use a loopback address such as `127.0.0.1:25575` and
 a private tunnel for remote access. RCON sends passwords in plain text.
+
+## Items and containers
+
+Operators can use `give player item [count]` and `setblock x y z block` in
+loaded chunks. The server reads item IDs from the bundled item palette.
+Inventory transfers support taking, placing and swapping plain stacks.
+Furnaces, smokers and blast furnaces consume fuel while loaded and award
+experience on collection. Container contents and inventories live in memory.

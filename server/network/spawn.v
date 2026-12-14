@@ -65,7 +65,7 @@ fn spawn_sequence(mut c Conn, data GameData) !int {
 		protocol.Packet(jigsaw_structure_data()),
 		protocol.Packet(vanilla_voxel_shapes),
 		protocol.Packet(start_game_packet(data)),
-		protocol.Packet(&packets.ItemComponentPacket{}),
+		protocol.Packet(components),
 		// The client resolves its own player against this list.
 		protocol.Packet(&packets.AvailableActorIdentifiersPacket{
 			actor_info_list: actor_identifiers(['minecraft:player'])

@@ -6,6 +6,15 @@ pub interface Entity {
 	id() u64
 }
 
+pub fn (tx &Tx) entities() []Entity {
+	tx.ensure_live()
+	mut result := []Entity{cap: tx.world.entities.len}
+	for _, h in tx.world.entities {
+		result << h.entity
+	}
+	return result
+}
+
 // Handle is an entity's identity. It holds the entity's state whether or not a
 // world holds the entity and becomes a live entity inside a transaction on the
 // world holding it.

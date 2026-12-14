@@ -8,6 +8,7 @@ import bedrock_v.protocol.packets
 import bedrock_v.protocol.types
 import server.network
 import server.command
+import server.item
 import server.world
 
 // Transport is one client's connection, framed into packets. A session reads
@@ -35,7 +36,13 @@ pub struct Player {
 	id_   u64
 	name_ string
 mut:
-	replies []protocol.Packet
+	replies         []protocol.Packet
+	inventory       []item.Stack = []item.Stack{len: 37}
+	window          ?world.BlockPos
+	window_revision u64
+	progress        [3]int
+	experience      f32
+	level           int
 pub mut:
 	operator bool
 	// position is where the player's feet are.
@@ -149,6 +156,7 @@ fn (mut s Session) send_chunks() ! {
 		changed := if _ := loader.take_radius_change() { true } else { false }
 		chunks := loader.load(mut tx, chunks_per_tick)
 		mut player := unsafe { e }
+		player.sync_window(mut tx)
 		replies := player.replies.clone()
 		player.replies.clear()
 		return ChunkView{
@@ -228,6 +236,29 @@ fn (mut s Session) handle_packet(p protocol.Packet) ! {
 // dispatch hands a packet to its handler. It runs on the world's thread, inside
 // the transaction it is given.
 fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.Packet) ! {
+	if pl.replies.len > 64 {
+		return error('Client is sending too many requests')
+	}
+	if p is packets.ContainerClosePacket {
+		if p.container_id == .first {
+			pl.close_window(false)
+		}
+		return
+	}
+	if p is packets.InventoryTransactionPacket {
+		data := p.data
+		if data is types.UseItemTransactionData && data.action_type == .place {
+			pl.open_window(mut tx, data.position)
+		}
+		return
+	}
+	if p is packets.ItemStackRequestPacket {
+		for request in p.requests {
+			if pl.replies.len > 64 { break }
+			pl.request(mut tx, request.client_request_id, request.actions)
+		}
+		return
+	}
 	if p is packets.CommandRequestPacket {
 		if pl.replies.len >= 16 || p.command.len > 4096 {
 			return error('Command limit exceeded')
@@ -246,6 +277,12 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 		return
 	}
 	if p is packets.PlayerAuthInputPacket {
+		if use := p.item_use_transaction {
+			if use.action_type == .place { pl.open_window(mut tx, use.position) }
+		}
+		if request := p.item_stack_request {
+			pl.request(mut tx, request.client_request_id, request.actions)
+		}
 		pl.position = [
 			coordinate_or(p.player_position[0], pl.position[0]),
 			coordinate_or(p.player_position[1] - network.eye_height, pl.position[1]),

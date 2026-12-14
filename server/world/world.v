@@ -31,6 +31,8 @@ mut:
 	name_    string
 	tasks    chan Task
 	entities map[u64]&Handle
+	containers map[string]&Container
+	next_stack_id i32
 	// chunks holds every chunk the world has loaded by column_key. Only the
 	// actor touches it.
 	chunks    map[u64]&Column

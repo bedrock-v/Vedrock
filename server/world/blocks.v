@@ -61,6 +61,14 @@ pub fn (mut tx Tx) set_block(pos BlockPos, layer int, id u32) ! {
 	if col.chunk.block(x, pos.y, z, layer) == id {
 		return
 	}
+	if layer == 0 && tx.world.containers.len > 0 {
+		key := container_key(pos)
+		if c := tx.world.containers[key] {
+			if container_kind(tx.world.blocks.state(id).name) != c.kind {
+				tx.world.containers.delete(key)
+			}
+		}
+	}
 	col.chunk.set_block(x, pos.y, z, layer, id)
 	col.modified = true
 	// Made again, compacted, by the next loader that takes the chunk.
