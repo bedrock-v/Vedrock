@@ -120,7 +120,9 @@ pub fn (mut s Server) run() {
 	for i in 0 .. s.logins.len {
 		spawn s.accept_loop(i)
 	}
-	_ := <-s.stopped or {}
+	_ := <-s.stopped or {
+		return
+	}
 }
 
 // accept_loop takes the clients one listener's logins hand over. Each listener
