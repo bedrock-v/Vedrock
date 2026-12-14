@@ -24,6 +24,10 @@ fn (mut pl Player) use_item(mut tx world.Tx, action enums.ItemUseInventoryTransa
 	id := tx.block(p, 0) or { return }
 	reg := block.vanilla()
 	name := reg.state(id).name
+	if action == .destroy && pl.game_type == .survival {
+		pl.mine(mut tx, p, name, slot)
+		return
+	}
 	if action == .destroy && pl.game_type == .creative && id != reg.air {
 		if name.ends_with('shulker_box') {
 			c := tx.container(p) or { return }

@@ -19,6 +19,10 @@ pub fn armor(name string) ?ArmorItem {
 }
 
 pub fn durability(name string) int {
+	if name.ends_with('_pickaxe') {
+		_, _, limit := pickaxe(name)
+		return limit
+	}
 	if piece := armor(name) { return piece.max_durability }
 	return match name {
 		'minecraft:shears' { 238 }

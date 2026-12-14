@@ -41,6 +41,12 @@ Use `scoreboard objectives` to add, remove, list or display dummy objectives.
 are sidebar, list and belowname. Manage membership and team options through
 `scoreboard teams`. Each world keeps its own scoreboard.
 
+## Mining
+
+Survival mining uses the time since the player started breaking the
+block. Registered building blocks and ores check the pickaxe tier before
+dropping items. Silk Touch preserves the block and suppresses ore experience.
+
 ## Movement
 
 Movement consumes separate horizontal and vertical allowances. Elapsed

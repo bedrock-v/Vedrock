@@ -42,6 +42,8 @@ mut:
 	visible           map[u64][3]f32
 	riding            u64
 	last_hit          i64 = -10
+	mining_since      i64 = -1
+	mining_pos        world.BlockPos
 	portal_since      i64 = -1
 	waiting_dimension bool
 	landing           bool
@@ -290,6 +292,11 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 		}
 		return
 	}
+	if p is packets.PlayerActionPacket {
+		b := p.block_position
+		pl.mine_action(tx, p.action, world.BlockPos{b.x, b.y, b.z})
+		return
+	}
 	if p is packets.InventoryTransactionPacket {
 		data := p.data
 		if data is types.UseItemOnEntityTransactionData {
@@ -325,6 +332,12 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 		return
 	}
 	if p is packets.PlayerAuthInputPacket {
+		if actions := p.player_block_actions {
+			for a in actions {
+				b := a.position
+				pl.mine_action(tx, a.action_type, world.BlockPos{b.x, b.y, b.z})
+			}
+		}
 		if use := p.item_use_transaction {
 			pl.use_item(mut tx, use.action_type, use.slot, use.position, use.face)
 		}
