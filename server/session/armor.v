@@ -50,6 +50,18 @@ pub fn (mut pl Player) hurt(mut tx world.Tx, amount f32, cause string) {
 		spawn_pos := tx.spawn()
 		pl.dismount(mut tx)
 		pl.close_window(true)
+		if !tx.game_rules().keep_inventory {
+			for i in 0 .. window_start {
+				if pl.inventory[i].count > 0 && tx.drop_stack(pl.position, pl.inventory[i]) {
+					pl.inventory[i] = item.Stack{}
+				}
+			}
+			tx.drop_experience(pl.position, math.min(100, pl.level * 7))
+			pl.level = 0
+			pl.experience = 0
+			pl.send_experience()
+			pl.sync_inventory()
+		}
 		pl.position = [f32(spawn_pos.x) + 0.5, f32(spawn_pos.y), f32(spawn_pos.z) + 0.5]!
 		pl.health = 20
 		pl.correct_position(tx.current_tick())

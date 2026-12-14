@@ -12,6 +12,13 @@ import server.advancement
 
 pub fn (pl &Player) location() [3]f32 { return pl.position }
 
+pub fn (mut pl Player) collect(stack item.Stack, points int) bool {
+	if pl.game_type == .spectator { return false }
+	if stack.count > 0 { pl.receive(stack) or { return false } }
+	if points > 0 { pl.award(f32(points)) }
+	return true
+}
+
 fn (mut pl Player) sync_mobs(tx &world.Tx, radius int) {
 	mut visible := map[u64][3]f32{}
 	for e in tx.entities() {
@@ -27,6 +34,20 @@ fn (mut pl Player) sync_mobs(tx &world.Tx, radius int) {
 						position_x:       e.position[0]
 						position_y:       e.position[1]
 						position_z:       e.position[2]
+					}
+				}
+			} else if e.kind.name == 'item' {
+				d := descriptor(e.drop)
+				pl.replies << &packets.AddItemActorPacket{
+					target_actor_id:   types.ActorUniqueID{ value: i64(id) }
+					target_runtime_id: types.ActorRuntimeID{ value: id }
+					position:          e.position
+					item:              types.NetworkItemStackDescriptor{
+						id:               d.id
+						stack_size:       d.stack_size
+						block_runtime_id: d.block_runtime_id
+						user_data_buffer: d.user_data_buffer
+						blocking:         d.blocking
 					}
 				}
 			} else {
@@ -59,6 +80,7 @@ fn (mut pl Player) interact_mob(mut tx world.Tx, data types.UseItemOnEntityTrans
 		return
 	}
 	mut mob := tx.mob(data.target_runtime_id) or { return }
+	if mob.kind.name in ['item', 'xp_orb', 'snowball', 'tnt', 'lightning_bolt'] { return }
 	reach := if pl.game_type == .creative { 36 } else { 16 }
 	if world.distance_sq(pl.position, mob.position) > reach { return }
 	stack := pl.inventory[data.slot]
@@ -72,7 +94,13 @@ fn (mut pl Player) interact_mob(mut tx world.Tx, data types.UseItemOnEntityTrans
 				pl.record(.mob_killed, 'minecraft:' + mob.kind.name)
 			}
 			if pl.game_type != .creative && tx.game_rules().do_mob_loot {
-				pl.award(if mob.kind.category == .monster { f32(5) } else { f32(1) })
+				if mob.kind.category != .utility {
+					tx.drop_experience(mob.position, if mob.kind.category == .monster {
+						5
+					} else {
+						1
+					})
+				}
 				drop := match mob.kind.name {
 					'cow' { 'beef' }
 					'pig' { 'porkchop' }
@@ -83,7 +111,11 @@ fn (mut pl Player) interact_mob(mut tx world.Tx, data types.UseItemOnEntityTrans
 					'spider' { 'string' }
 					else { return }
 				}
-				pl.receive(tx.stack('minecraft:' + drop, 1) or { return }) or { return }
+				mut count := 1
+				for applied in stack.enchants {
+					if applied.eid == enchant.id_looting { count += int(applied.level) }
+				}
+				tx.drop_stack(mob.position, tx.stack('minecraft:' + drop, count) or { return })
 			}
 		}
 		return

@@ -61,4 +61,6 @@ and advancement notifications. Progress is local to the session.
 
 Hostile mobs can hurt survival and adventure players. Equipped armor
 reduces damage and loses durability. Lethal damage returns the player
-to spawn with full health and their inventory intact.
+to spawn with full health. Unless keepinventory is enabled, players drop
+their items and up to 100 experience points. Uncollected drops expire
+after 6000 ticks.

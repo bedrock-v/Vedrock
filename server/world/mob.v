@@ -3,12 +3,14 @@ module world
 import math
 import rand
 import server.entity
+import server.item
 
 pub interface Visitor {
 	Entity
 	location() [3]f32
 mut:
 	hurt(mut tx Tx, amount f32, cause string)
+	collect(stack item.Stack, points int) bool
 }
 
 pub struct Mob {
@@ -26,6 +28,8 @@ pub mut:
 	cooldown    i64
 	offers      []entity.TradeOffer
 	age         int
+	drop        item.Stack
+	points      int
 }
 
 pub fn (m &Mob) id() u64 { return m.id_ }
@@ -84,6 +88,10 @@ fn (tx &Tx) walkable(pos BlockPos) bool {
 
 fn (mut m Mob) tick(mut tx Tx, current i64) {
 	m.age++
+	if m.kind.name in ['item', 'xp_orb'] {
+		m.tick_pickup(mut tx)
+		return
+	}
 	if m.age % 12000 == 0 {
 		for mut offer in m.offers { offer.restock() }
 	}
