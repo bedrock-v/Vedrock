@@ -73,11 +73,13 @@ mut:
 	// loader is what the player sees of its world. It is only touched inside
 	// a transaction on that world.
 	loader  &world.Loader
+	last_sync ?world.Environment
 	stopped &stdatomic.AtomicVal[bool] = stdatomic.new_atomic[bool](false)
 }
 
 // ChunkView is what a tick found to send.
 struct ChunkView {
+	environment world.Environment
 	position [3]f32
 	radius   int
 	// radius_changed is set when the client has to be told its new radius.
@@ -142,6 +144,7 @@ fn (mut s Session) send_chunks() ! {
 		changed := if _ := loader.take_radius_change() { true } else { false }
 		chunks := loader.load(mut tx, chunks_per_tick)
 		return ChunkView{
+			environment: tx.environment()
 			position:       e.position
 			radius:         loader.radius()
 			radius_changed: changed
@@ -151,6 +154,7 @@ fn (mut s Session) send_chunks() ! {
 		}
 	})!
 	mut out := []protocol.Packet{cap: 2 + view.chunks.len + view.blocks.len}
+	s.sync_environment(view.environment, mut out)
 	if view.radius_changed {
 		out << &packets.ChunkRadiusUpdatedPacket{
 			chunk_radius: view.radius

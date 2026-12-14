@@ -120,7 +120,7 @@ pub fn (mut s Server) run() {
 	for i in 0 .. s.logins.len {
 		spawn s.accept_loop(i)
 	}
-	_ := <-s.stopped or {}
+	_ := <-s.stopped or { return }
 }
 
 // accept_loop takes the clients one listener's logins hand over. Each listener
@@ -160,16 +160,20 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 	}
 	id := s.next_id.add(1)
 	mut overworld := s.overworld
-	arrival := world.call[world.BlockPos](mut overworld, 'server.spawn', fn (mut tx world.Tx) !world.BlockPos {
-		return tx.spawn()
+	arrival := world.call[network.GameData](mut overworld, 'server.spawn', fn (mut tx world.Tx) !network.GameData {
+		pos := tx.spawn()
+		return network.GameData{
+			spawn: [pos.x, pos.y, pos.z]!
+			environment: tx.environment()
+		}
 	}) or {
 		network.disconnect(mut conn, 'The world could not take you.')
 		return
 	}
 	radius := network.start_game(mut conn, network.GameData{
+		...arrival
 		entity_id:  id
 		world_name: s.cfg.world_name
-		spawn:      [arrival.x, arrival.y, arrival.z]!
 		game_type:  s.cfg.game_type
 		timeout:    s.spawn_timeout
 	}) or {
@@ -193,7 +197,7 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 	// TODO Yeah, I know what to do... A LOGGEEEEEEEEEEEER
 	eprintln('vedrock: ${client.identity.display_name} joined, ${authenticated}, ${offer}')
 	mut player := session.new_player(id, client.identity.display_name)
-	player.position = [f32(arrival.x) + 0.5, f32(arrival.y), f32(arrival.z) + 0.5]!
+	player.position = [f32(arrival.spawn[0]) + 0.5, f32(arrival.spawn[1]), f32(arrival.spawn[2]) + 0.5]!
 	h := world.new_handle(id, player)
 	world.call[bool](mut s.overworld, 'server.join', fn [h] (mut tx world.Tx) !bool {
 		tx.add(h)

@@ -6,6 +6,7 @@ import bedrock_v.protocol
 import bedrock_v.protocol.enums
 import bedrock_v.protocol.packets
 import bedrock_v.protocol.types
+import server.world
 
 // GameData is what a client is told about itself and the world it joins.
 pub struct GameData {
@@ -14,6 +15,7 @@ pub:
 	// id. The client names it back when it has spawned.
 	entity_id  u64
 	world_name string
+	environment world.Environment
 	// spawn is the block the player arrives in.
 	spawn     [3]int
 	game_type enums.GameType = .creative
@@ -108,6 +110,7 @@ fn (mut c Conn) read_until_chunk_radius() !int {
 
 fn start_game_packet(data GameData) &packets.StartGamePacket {
 	return &packets.StartGamePacket{
+		current_level_time: u64(data.environment.time)
 		target_actor_id:               types.ActorUniqueID{
 			value: i64(data.entity_id)
 		}
@@ -118,6 +121,7 @@ fn start_game_packet(data GameData) &packets.StartGamePacket {
 		position:                      [f32(data.spawn[0]) + 0.5, f32(data.spawn[1]) + eye_height,
 			f32(data.spawn[2]) + 0.5]!
 		settings:                      types.LevelSettings{
+			day_cycle_stop_time: -1
 			generator_type:               .overworld
 			game_type:                    data.game_type
 			game_difficulty:              .normal

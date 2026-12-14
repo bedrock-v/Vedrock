@@ -3,6 +3,10 @@
 `world` owns the mutable state of one world and hands it out through
 transactions.
 
+Use `tx.time()` and `tx.set_time(ticks)` for the world clock. A day lasts
+24000 ticks. Changing the clock leaves `tx.current_tick()` alone. Sessions
+send the time on join, after a change and every 200 ticks.
+
 Each world runs a single thread. That thread is the only one that touches the
 world's state and it reaches it through a `Tx` constructed on the thread itself.
 Nothing else gets a live world: callers queue work with `submit`, `call` or

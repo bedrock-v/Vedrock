@@ -49,6 +49,8 @@ mut:
 	// current_tick counts the ticks this world has run. Only the actor
 	// touches it.
 	current_tick i64
+	time i64
+	time_changes u64
 	// actor holds the thread id of the actor once it is running.
 	actor  &stdatomic.AtomicVal[u64] = stdatomic.new_atomic[u64](0)
 	closed &stdatomic.AtomicVal[u64] = stdatomic.new_atomic[u64](0)
