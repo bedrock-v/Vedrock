@@ -34,6 +34,7 @@ mut:
 	entities map[u64]&Handle
 	containers map[string]&Container
 	next_stack_id i32
+	block_ticks map[string]BlockTick
 	board &scoreboard.Registry = scoreboard.new_registry()
 	board_revision u64
 	// chunks holds every chunk the world has loaded by column_key. Only the

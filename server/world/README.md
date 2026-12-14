@@ -24,6 +24,13 @@ chunks with biome vegetation, springs, lakes and dungeon rooms. Supply
 `structures` and a `StructureContext` to place custom structures across
 chunk boundaries. The default flat world remains undecorated.
 
+## Block updates
+
+Changing a loaded block schedules nearby redstone updates. Wires, lamps,
+torches and repeaters update on world ticks. Players can toggle levers,
+press buttons and change repeater delays. `world.redstone_power` reads the
+strongest input at a position.
+
 Each world runs a single thread. That thread is the only one that touches the
 world's state and it reaches it through a `Tx` constructed on the thread itself.
 Nothing else gets a live world: callers queue work with `submit`, `call` or

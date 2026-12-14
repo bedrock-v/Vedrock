@@ -28,6 +28,7 @@ fn (pl &Player) near(pos world.BlockPos) bool {
 fn (mut pl Player) open_window(mut tx world.Tx, position types.NetworkBlockPosition) {
 	pos := world.BlockPos{position.x, position.y, position.z}
 	if !pl.near(pos) { return }
+	if pl.game_type != .spectator && tx.interact_device(pos) { return }
 	c := pl.container(mut tx, pos) or { return }
 	if current := pl.window {
 		if current == pos { return }
