@@ -7,6 +7,11 @@ Use `tx.time()` and `tx.set_time(ticks)` for the world clock. A day lasts
 24000 ticks. Changing the clock leaves `tx.current_tick()` alone. Sessions
 send the time on join, after a change and every 200 ticks.
 
+Use `server.overworld()` to reach the running world. In a transaction,
+`tx.game_rules()` reads its rules and `tx.set_game_rules(rules)` replaces them.
+Both cycles default to enabled. Pausing daylight still allows explicit time
+changes. Rules and clock values are held in memory.
+
 Each world runs a single thread. That thread is the only one that touches the
 world's state and it reaches it through a `Tx` constructed on the thread itself.
 Nothing else gets a live world: callers queue work with `submit`, `call` or

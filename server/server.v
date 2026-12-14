@@ -104,6 +104,10 @@ pub fn new(cfg Config) !&Server {
 	}
 }
 
+pub fn (s &Server) overworld() &world.Runtime {
+	return s.overworld
+}
+
 // run accepts clients until the server is closed and returns once it is down.
 // Every player gets a thread of its own, reading that client's packets.
 //

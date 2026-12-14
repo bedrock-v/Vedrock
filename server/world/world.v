@@ -51,6 +51,7 @@ mut:
 	current_tick i64
 	time i64
 	time_changes u64
+	rules GameRules
 	// actor holds the thread id of the actor once it is running.
 	actor  &stdatomic.AtomicVal[u64] = stdatomic.new_atomic[u64](0)
 	closed &stdatomic.AtomicVal[u64] = stdatomic.new_atomic[u64](0)

@@ -121,7 +121,19 @@ fn start_game_packet(data GameData) &packets.StartGamePacket {
 		position:                      [f32(data.spawn[0]) + 0.5, f32(data.spawn[1]) + eye_height,
 			f32(data.spawn[2]) + 0.5]!
 		settings:                      types.LevelSettings{
-			day_cycle_stop_time: -1
+			day_cycle_stop_time: if data.environment.rules.daylight_cycle { -1 } else { i32(data.environment.time % world.day_length) }
+			rule_data: types.GameRuleLegacyData{
+				rules_list: [
+					types.GameRuleLegacyChanged{
+						rule_name: 'dodaylightcycle'
+						rule_type: types.GameRuleBool{value: data.environment.rules.daylight_cycle}
+					},
+					types.GameRuleLegacyChanged{
+						rule_name: 'doweathercycle'
+						rule_type: types.GameRuleBool{value: data.environment.rules.weather_cycle}
+					},
+				]
+			}
 			generator_type:               .overworld
 			game_type:                    data.game_type
 			game_difficulty:              .normal
