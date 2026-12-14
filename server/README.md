@@ -1,1 +1,14 @@
-empty (just like: ) for now..
+## Commands
+
+Set `Config.operator_uuids` to the UUIDs of trusted Xbox accounts. Only
+authenticated operators can change or query world settings. The server
+accepts `time set|add|query`, `weather clear|rain|thunder [seconds]`,
+`weather query` and `gamerule [name] [true|false]`. Use `help` to list commands.
+
+## Remote console
+
+`Server.console` runs trusted commands, including `list` for online players.
+RCON is disabled by default. Set `Config.rcon` to an `rcon.Config` with a TCP
+address and a nonempty password to enable it. Authenticated clients have
+console privileges. Use a loopback address such as `127.0.0.1:25575` and
+a private tunnel for remote access. RCON sends passwords in plain text.

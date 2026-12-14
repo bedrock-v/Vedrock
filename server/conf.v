@@ -2,6 +2,7 @@ module server
 
 import bedrock_v.protocol.enums
 import server.network
+import server.network.rcon
 import server.world
 import server.world.block
 import server.world.chunk
@@ -14,8 +15,10 @@ pub:
 	// called when the server starts.
 	//
 	// A server with none accepts nobody and there is no default.
-	listeners []network.ListenerFn
-	motd      string = 'Vedrock'
+	listeners      []network.ListenerFn
+	operator_uuids []string
+	rcon           ?rcon.Config
+	motd           string = 'Vedrock'
 	// sub_motd is the second line of the server's entry in the game's list.
 	// When you unset, it is world_name, as Bedrock Dedicated Server shows its level
 	// name there.

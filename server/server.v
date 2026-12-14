@@ -6,6 +6,7 @@ import sync.stdatomic
 import time
 import server.network
 import server.network.query
+import server.network.rcon
 import server.session
 import server.world
 
@@ -49,6 +50,7 @@ mut:
 	// one account is in once.
 	online         map[string]string
 	query_listener ?&query.Responder
+	rcon_listener  ?&rcon.Listener
 	live_mutex     &sync.Mutex = sync.new_mutex()
 }
 
@@ -112,6 +114,15 @@ pub fn new(cfg Config) !&Server {
 		srv.query_listener = responder
 		srv.loops.add(1)
 		spawn srv.serve_query(mut responder)
+	}
+	if settings := cfg.rcon {
+		mut listener := rcon.listen(settings, srv) or {
+			srv.close()
+			return err
+		}
+		srv.rcon_listener = listener
+		srv.loops.add(1)
+		spawn srv.serve_rcon(mut listener)
 	}
 	return srv
 }
@@ -213,6 +224,7 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 	// TODO Yeah, I know what to do... A LOGGEEEEEEEEEEEER
 	eprintln('vedrock: ${client.identity.display_name} joined, ${authenticated}, ${offer}')
 	mut player := session.new_player(id, client.identity.display_name)
+	player.operator = client.identity.xbox_authenticated && client.identity.uuid in s.cfg.operator_uuids
 	player.position = [f32(arrival.spawn[0]) + 0.5, f32(arrival.spawn[1]), f32(arrival.spawn[2]) + 0.5]!
 	h := world.new_handle(id, player)
 	world.call[bool](mut s.overworld, 'server.join', fn [h] (mut tx world.Tx) !bool {
@@ -253,6 +265,9 @@ pub fn (mut s Server) close() {
 	}
 	if mut responder := s.query_listener {
 		responder.close()
+	}
+	if mut listener := s.rcon_listener {
+		listener.close()
 	}
 	for mut login in s.logins {
 		login.close()

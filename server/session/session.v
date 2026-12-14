@@ -7,6 +7,7 @@ import bedrock_v.protocol
 import bedrock_v.protocol.packets
 import bedrock_v.protocol.types
 import server.network
+import server.command
 import server.world
 
 // Transport is one client's connection, framed into packets. A session reads
@@ -33,7 +34,10 @@ const max_buffered = u64(8 * 1024 * 1024)
 pub struct Player {
 	id_   u64
 	name_ string
+mut:
+	replies []protocol.Packet
 pub mut:
+	operator bool
 	// position is where the player's feet are.
 	position [3]f32
 	// rotation is the pitch and the yaw.
@@ -79,6 +83,7 @@ mut:
 
 // ChunkView is what a tick found to send.
 struct ChunkView {
+	replies     []protocol.Packet
 	environment world.Environment
 	position    [3]f32
 	radius      int
@@ -143,7 +148,11 @@ fn (mut s Session) send_chunks() ! {
 		moved := loader.move(mut tx, e.position[0], e.position[2])
 		changed := if _ := loader.take_radius_change() { true } else { false }
 		chunks := loader.load(mut tx, chunks_per_tick)
+		mut player := unsafe { e }
+		replies := player.replies.clone()
+		player.replies.clear()
 		return ChunkView{
+			replies:        replies
 			environment:    tx.environment()
 			position:       e.position
 			radius:         loader.radius()
@@ -155,6 +164,7 @@ fn (mut s Session) send_chunks() ! {
 	})!
 	mut out := []protocol.Packet{cap: 2 + view.chunks.len + view.blocks.len}
 	s.sync_environment(view.environment, mut out)
+	out << view.replies
 	if view.radius_changed {
 		out << &packets.ChunkRadiusUpdatedPacket{
 			chunk_radius: view.radius
@@ -218,6 +228,23 @@ fn (mut s Session) handle_packet(p protocol.Packet) ! {
 // dispatch hands a packet to its handler. It runs on the world's thread, inside
 // the transaction it is given.
 fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.Packet) ! {
+	if p is packets.CommandRequestPacket {
+		if pl.replies.len >= 16 || p.command.len > 4096 {
+			return error('Command limit exceeded')
+		}
+		mut success := u32(1)
+		message := command.execute(mut tx, p.command, pl.operator) or {
+			success = 0
+			err.msg()
+		}
+		pl.replies << &packets.CommandOutputPacket{
+			origin_data:     p.command_origin
+			output_type:     .all_output
+			success_count:   success
+			output_messages: [packets.OutputMessagesEntry{ message_id: message, raw_message: message }]
+		}
+		return
+	}
 	if p is packets.PlayerAuthInputPacket {
 		pl.position = [
 			coordinate_or(p.player_position[0], pl.position[0]),
