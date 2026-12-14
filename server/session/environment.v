@@ -22,11 +22,11 @@ fn (mut s Session) sync_environment(env world.Environment, mut out []protocol.Pa
 				rules_list: [
 					types.GameRuleChanged{
 						rule_name: 'dodaylightcycle'
-						rule_type: types.GameRuleBool{value: env.rules.daylight_cycle}
+						rule_type: types.GameRuleBool{ value: env.rules.daylight_cycle }
 					},
 					types.GameRuleChanged{
 						rule_name: 'doweathercycle'
-						rule_type: types.GameRuleBool{value: env.rules.weather_cycle}
+						rule_type: types.GameRuleBool{ value: env.rules.weather_cycle }
 					},
 				]
 			}
@@ -36,12 +36,20 @@ fn (mut s Session) sync_environment(env world.Environment, mut out []protocol.Pa
 		rain := env.weather != .clear
 		thunder := env.weather == .thunder
 		out << &packets.LevelEventPacket{
-			event_id: i32(if rain { enums.LevelEvent.start_raining } else { enums.LevelEvent.stop_raining })
-			data: if rain { 50000 } else { 0 }
+			event_id: i32(if rain {
+				enums.LevelEvent.start_raining
+			} else {
+				enums.LevelEvent.stop_raining
+			})
+			data:     if rain { 50000 } else { 0 }
 		}
 		out << &packets.LevelEventPacket{
-			event_id: i32(if thunder { enums.LevelEvent.start_thunderstorm } else { enums.LevelEvent.stop_thunderstorm })
-			data: if thunder { 50000 } else { 0 }
+			event_id: i32(if thunder {
+				enums.LevelEvent.start_thunderstorm
+			} else {
+				enums.LevelEvent.stop_thunderstorm
+			})
+			data:     if thunder { 50000 } else { 0 }
 		}
 	}
 	out << &packets.SetTimePacket{

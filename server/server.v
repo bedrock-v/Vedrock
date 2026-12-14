@@ -47,9 +47,9 @@ mut:
 	conns map[u64]&network.Conn
 	// online holds the UUID of every player that has spawned and not left, hence
 	// one account is in once.
-	online     map[string]string
+	online         map[string]string
 	query_listener ?&query.Responder
-	live_mutex &sync.Mutex = sync.new_mutex()
+	live_mutex     &sync.Mutex = sync.new_mutex()
 }
 
 // new binds the configured listeners and brings up the world players join.
@@ -179,7 +179,7 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 	arrival := world.call[network.GameData](mut overworld, 'server.spawn', fn (mut tx world.Tx) !network.GameData {
 		pos := tx.spawn()
 		return network.GameData{
-			spawn: [pos.x, pos.y, pos.z]!
+			spawn:       [pos.x, pos.y, pos.z]!
 			environment: tx.environment()
 		}
 	}) or {

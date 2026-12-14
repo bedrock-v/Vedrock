@@ -48,13 +48,13 @@ mut:
 	workers []thread
 	// current_tick counts the ticks this world has run. Only the actor
 	// touches it.
-	current_tick i64
-	time i64
-	time_changes u64
-	rules GameRules
-	weather Weather
+	current_tick  i64
+	time          i64
+	time_changes  u64
+	rules         GameRules
+	weather       Weather
 	weather_ticks int
-	weather_seed u64
+	weather_seed  u64
 	// actor holds the thread id of the actor once it is running.
 	actor  &stdatomic.AtomicVal[u64] = stdatomic.new_atomic[u64](0)
 	closed &stdatomic.AtomicVal[u64] = stdatomic.new_atomic[u64](0)
@@ -104,17 +104,17 @@ pub fn start_manual(name string, cfg Config) &Runtime {
 fn start_runtime(name string, cfg Config, queue int) &Runtime {
 	mut wr := &Runtime{
 		weather_seed: cfg.weather_seed
-		name_:     name
-		tasks:     chan Task{cap: queue_cap}
-		entities:  map[u64]&Handle{}
-		chunks:    map[u64]&Column{}
-		blocks:    block.vanilla()
-		generator: cfg.generator
-		spawn:     cfg.generator.default_spawn()
-		sweep_every: i64(cfg.chunk_unload_interval / tick_interval)
-		requests:  map[u64][]&Loader{}
-		jobs:      chan chunk.Pos{cap: queue}
-		done:      chan bool{cap: 1}
+		name_:        name
+		tasks:        chan Task{cap: queue_cap}
+		entities:     map[u64]&Handle{}
+		chunks:       map[u64]&Column{}
+		blocks:       block.vanilla()
+		generator:    cfg.generator
+		spawn:        cfg.generator.default_spawn()
+		sweep_every:  i64(cfg.chunk_unload_interval / tick_interval)
+		requests:     map[u64][]&Loader{}
+		jobs:         chan chunk.Pos{cap: queue}
+		done:         chan bool{cap: 1}
 	}
 	spawn wr.run()
 	for _ in 0 .. if cfg.chunk_workers > 0 { cfg.chunk_workers } else { 1 } {

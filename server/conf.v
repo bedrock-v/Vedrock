@@ -30,7 +30,7 @@ pub:
 	// firewall has to let through. The server fails to start when it is taken.
 	// Zero gives each connection a port the kernel picks. The default is the
 	// signalling port's number: signalling is TCP and this is UDP.
-	media_port u16 = 19132
+	media_port    u16 = 19132
 	query_address string
 	// world_name names the world players join.
 	world_name string = 'world'

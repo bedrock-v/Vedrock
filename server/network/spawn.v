@@ -13,8 +13,8 @@ pub struct GameData {
 pub:
 	// entity_id is the player's own entity as both its unique and its runtime
 	// id. The client names it back when it has spawned.
-	entity_id  u64
-	world_name string
+	entity_id   u64
+	world_name  string
 	environment world.Environment
 	// spawn is the block the player arrives in.
 	spawn     [3]int
@@ -110,7 +110,7 @@ fn (mut c Conn) read_until_chunk_radius() !int {
 
 fn start_game_packet(data GameData) &packets.StartGamePacket {
 	return &packets.StartGamePacket{
-		current_level_time: u64(data.environment.time)
+		current_level_time:            u64(data.environment.time)
 		target_actor_id:               types.ActorUniqueID{
 			value: i64(data.entity_id)
 		}
@@ -121,18 +121,26 @@ fn start_game_packet(data GameData) &packets.StartGamePacket {
 		position:                      [f32(data.spawn[0]) + 0.5, f32(data.spawn[1]) + eye_height,
 			f32(data.spawn[2]) + 0.5]!
 		settings:                      types.LevelSettings{
-			rain_level: if data.environment.weather != .clear { 1.0 } else { 0.0 }
-			lightning_level: if data.environment.weather == .thunder { 1.0 } else { 0.0 }
-			day_cycle_stop_time: if data.environment.rules.daylight_cycle { -1 } else { i32(data.environment.time % world.day_length) }
-			rule_data: types.GameRuleLegacyData{
+			rain_level:                   if data.environment.weather != .clear { 1.0 } else { 0.0 }
+			lightning_level:              if data.environment.weather == .thunder {
+				1.0
+			} else {
+				0.0
+			}
+			day_cycle_stop_time:          if data.environment.rules.daylight_cycle {
+				-1
+			} else {
+				i32(data.environment.time % world.day_length)
+			}
+			rule_data:                    types.GameRuleLegacyData{
 				rules_list: [
 					types.GameRuleLegacyChanged{
 						rule_name: 'dodaylightcycle'
-						rule_type: types.GameRuleBool{value: data.environment.rules.daylight_cycle}
+						rule_type: types.GameRuleBool{ value: data.environment.rules.daylight_cycle }
 					},
 					types.GameRuleLegacyChanged{
 						rule_name: 'doweathercycle'
-						rule_type: types.GameRuleBool{value: data.environment.rules.weather_cycle}
+						rule_type: types.GameRuleBool{ value: data.environment.rules.weather_cycle }
 					},
 				]
 			}
