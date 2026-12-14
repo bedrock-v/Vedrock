@@ -26,6 +26,7 @@ modules/
 
 # Local environment
 .env
+/vedrock.toml
 
 # The server's identity key, written on the first start.
 keys/

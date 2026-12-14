@@ -16,6 +16,25 @@ address and a nonempty password to enable it. Authenticated clients have
 console privileges. Use a loopback address such as `127.0.0.1:25575` and
 a private tunnel for remote access. RCON sends passwords in plain text.
 
+The executable reads optional settings from `vedrock.toml` in the working
+directory. Omit either listener section to leave that service disabled.
+Choose a private password before enabling RCON. Query uses UDP.
+
+```toml
+[rcon]
+address = "127.0.0.1:25575"
+password = ""
+
+[query]
+address = "127.0.0.1:19133"
+
+[world]
+metadata_path = "worlds/metadata.json"
+
+[player]
+progress_directory = "players/progress"
+```
+
 ## Items and containers
 
 Operators can use `give player item [count]` and `setblock x y z block` in
