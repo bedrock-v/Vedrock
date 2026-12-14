@@ -6,6 +6,7 @@ import time
 import bedrock_v.protocol
 import bedrock_v.protocol.packets
 import bedrock_v.protocol.types
+import bedrock_v.protocol.enums
 import server.network
 import server.command
 import server.item
@@ -44,9 +45,13 @@ mut:
 	window_revision u64
 	progress        [3]int
 	experience      f32
+	last_move i64
+	horizontal_credit f32 = 2
+	vertical_credit f32 = 2
 	level           int
 pub mut:
 	operator bool
+	game_type enums.GameType = .creative
 	// position is where the player's feet are.
 	position [3]f32
 	// rotation is the pitch and the yaw.
@@ -286,11 +291,16 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 		if request := p.item_stack_request {
 			pl.request(mut tx, request.client_request_id, request.actions)
 		}
-		pl.position = [
+		candidate := [
 			coordinate_or(p.player_position[0], pl.position[0]),
 			coordinate_or(p.player_position[1] - network.eye_height, pl.position[1]),
 			coordinate_or(p.player_position[2], pl.position[2]),
 		]!
+		if !pl.accept_position(candidate, time.now().unix_milli()) {
+			pl.correct_position(tx.current_tick())
+			return
+		}
+		pl.position = candidate
 		pl.rotation = [
 			finite_or(p.player_rotation[0], pl.rotation[0]),
 			finite_or(p.player_rotation[1], pl.rotation[1]),

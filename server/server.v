@@ -226,6 +226,7 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 	// TODO Yeah, I know what to do... A LOGGEEEEEEEEEEEER
 	eprintln('vedrock: ${client.identity.display_name} joined, ${authenticated}, ${offer}')
 	mut player := session.new_player(id, client.identity.display_name)
+	player.game_type = s.cfg.game_type
 	player.operator = client.identity.xbox_authenticated && client.identity.uuid in s.cfg.operator_uuids
 	player.position = [f32(arrival.spawn[0]) + 0.5, f32(arrival.spawn[1]), f32(arrival.spawn[2]) + 0.5]!
 	h := world.new_handle(id, player)

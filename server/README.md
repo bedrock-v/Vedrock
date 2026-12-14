@@ -27,3 +27,9 @@ Use `scoreboard objectives` to add, remove, list or display dummy objectives.
 `scoreboard players` accepts set, add, remove and reset. The display slots
 are sidebar, list and belowname. Manage membership and team options through
 `scoreboard teams`. Each world keeps its own scoreboard.
+
+## Movement
+
+Movement consumes separate horizontal and vertical allowances. Elapsed
+time restores at most one second of credit. The server sends a position
+correction when a move exceeds either allowance. Spectators are exempt.
