@@ -45,12 +45,22 @@ fn set_block(mut tx world.Tx, args []string) !string {
 pub fn execute(mut tx world.Tx, raw string, operator bool) !string {
 	args := raw.trim_space().trim_string_left('/').to_lower().fields()
 	if args.len == 0 || args[0] == 'help' {
-		return 'help, time, weather, gamerule, give, setblock, scoreboard'
+		return 'help, time, weather, gamerule, give, setblock, scoreboard, summon'
 	}
 	if !operator {
 		return error('Operator permission required')
 	}
 	return match args[0] {
+		'summon' {
+			if args.len != 5 { return error('Usage: summon entity x y z') }
+			pos := world.BlockPos{
+				x: int(strconv.parse_int(args[2], 10, 32)!)
+				y: int(strconv.parse_int(args[3], 10, 32)!)
+				z: int(strconv.parse_int(args[4], 10, 32)!)
+			}
+			m := tx.summon(args[1], pos)!
+			'Summoned ${m.kind.name}'
+		}
 		'scoreboard' { score(mut tx, args)! }
 		'give' { give(mut tx, args)! }
 		'setblock' { set_block(mut tx, args)! }

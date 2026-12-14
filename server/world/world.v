@@ -34,6 +34,7 @@ mut:
 	entities map[u64]&Handle
 	containers map[string]&Container
 	next_stack_id i32
+	next_mob u64 = u64(1) << 32
 	block_ticks map[string]BlockTick
 	board &scoreboard.Registry = scoreboard.new_registry()
 	board_revision u64
@@ -314,7 +315,6 @@ pub fn (tx &Tx) entity(id u64) ?Entity {
 	return h.entity
 }
 
-// count is how many entities this world holds.
 pub fn (tx &Tx) scoreboard() &scoreboard.Registry {
 	tx.ensure_live()
 	return tx.world.board

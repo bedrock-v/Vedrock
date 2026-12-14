@@ -59,6 +59,7 @@ fn (mut tx Tx) tick() {
 		tx.world.time++
 	}
 	current := tx.world.current_tick
+	if current % 20 == 0 { tx.spawn_near_players() }
 	if tx.world.sweep_every > 0 && current % tx.world.sweep_every == 0 {
 		tx.sweep_chunks()
 	}

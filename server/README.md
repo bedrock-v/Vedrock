@@ -37,3 +37,15 @@ are sidebar, list and belowname. Manage membership and team options through
 Movement consumes separate horizontal and vertical allowances. Elapsed
 time restores at most one second of credit. The server sends a position
 correction when a move exceeds either allowance. Spectators are exempt.
+
+## Entities
+
+Use `summon entity x y z` in a loaded chunk. The world spawns animals
+and monsters around players with separate population limits. Wolves can
+follow a player after receiving a bone. Feeding nearby cows, sheep, pigs
+or chickens lets them breed. Interacting with a trader exchanges the
+held payment for the first matching offer the player can afford.
+
+Interact with a boat or minecart to ride it. Forward input steers the
+vehicle. Minecarts require rails. Mob deaths can grant loot, experience
+and advancement notifications. Progress is local to the session.

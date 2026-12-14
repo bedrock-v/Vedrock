@@ -7,6 +7,7 @@ import bedrock_v.protocol.enums
 import bedrock_v.protocol.packets
 import bedrock_v.protocol.types
 import server.world
+import server.entity
 
 // GameData is what a client is told about itself and the world it joins.
 pub struct GameData {
@@ -68,7 +69,7 @@ fn spawn_sequence(mut c Conn, data GameData) !int {
 		protocol.Packet(components),
 		// The client resolves its own player against this list.
 		protocol.Packet(&packets.AvailableActorIdentifiersPacket{
-			actor_info_list: actor_identifiers(['minecraft:player'])
+			actor_info_list: actor_identifiers(entity.identifiers())
 		}),
 		protocol.Packet(vanilla_biomes),
 	])!

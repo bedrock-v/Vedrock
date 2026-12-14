@@ -10,6 +10,7 @@ import bedrock_v.protocol.enums
 import server.network
 import server.command
 import server.item
+import server.advancement
 import server.world
 
 // Transport is one client's connection, framed into packets. A session reads
@@ -37,6 +38,10 @@ pub struct Player {
 	id_   u64
 	name_ string
 mut:
+	visible           map[u64][3]f32
+	riding            u64
+	last_hit          i64 = -10
+	advancements      advancement.Progress
 	replies           []protocol.Packet
 	board_revision    u64
 	displays          []string
@@ -168,6 +173,7 @@ fn (mut s Session) send_chunks() ! {
 		mut player := unsafe { e }
 		player.sync_window(mut tx)
 		player.sync_board(tx)
+		player.sync_mobs(tx, loader.radius())
 		replies := player.replies.clone()
 		player.replies.clear()
 		return ChunkView{
@@ -258,6 +264,9 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 	}
 	if p is packets.InventoryTransactionPacket {
 		data := p.data
+		if data is types.UseItemOnEntityTransactionData {
+			pl.interact_mob(mut tx, data)
+		}
 		if data is types.UseItemTransactionData && data.action_type == .place {
 			pl.open_window(mut tx, data.position)
 		}
@@ -294,6 +303,7 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 		if request := p.item_stack_request {
 			pl.request(mut tx, request.client_request_id, request.actions)
 		}
+		if pl.riding != 0 && pl.steer(mut tx, p) { return }
 		candidate := [
 			coordinate_or(p.player_position[0], pl.position[0]),
 			coordinate_or(p.player_position[1] - network.eye_height, pl.position[1]),
@@ -309,6 +319,10 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 			finite_or(p.player_rotation[1], pl.rotation[1]),
 		]!
 		pl.moves++
+		return
+	}
+	if p is packets.InteractPacket && p.action == .stop_riding {
+		pl.dismount(mut tx)
 		return
 	}
 	if p is packets.RequestChunkRadiusPacket {
