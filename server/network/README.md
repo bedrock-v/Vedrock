@@ -1,5 +1,10 @@
 ## Description
 
+GameSpy4 Query is disabled by default. Set `server.Config.query_address`
+to a separate UDP address such as `127.0.0.1:19133` to enable it. Basic
+and full replies report the configured media port. Full replies include
+online player names. Bind to a private interface to restrict access.
+
 `network` is how a client reaches this server: the NetherNet listener, the
 packet layer of one client's connection and the login sequence that runs before
 anything else.

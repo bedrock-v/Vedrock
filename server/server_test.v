@@ -257,7 +257,8 @@ fn test_logins_of_one_account_arriving_together_get_in_once() {
 	}
 	mut claims := []thread bool{}
 	for _ in 0 .. 8 {
-		claims << spawn srv.claim_player('00000000-0000-0000-0000-000000000001')
+		claims << spawn srv.claim_player('00000000-0000-0000-0000-000000000001', 'Alex')
 	}
 	assert claims.wait().filter(it).len == 1
+	assert srv.status().players == ['Alex']
 }

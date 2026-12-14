@@ -5,6 +5,7 @@ import sync
 import sync.stdatomic
 import time
 import server.network
+import server.network.query
 import server.session
 import server.world
 
@@ -46,7 +47,8 @@ mut:
 	conns map[u64]&network.Conn
 	// online holds the UUID of every player that has spawned and not left, hence
 	// one account is in once.
-	online     map[string]bool
+	online     map[string]string
+	query_listener ?&query.Responder
 	live_mutex &sync.Mutex = sync.new_mutex()
 }
 
@@ -95,13 +97,23 @@ pub fn new(cfg Config) !&Server {
 	for listener in listeners {
 		logins << network.LoginHandler.new(listener, mut ctx, cfg.login)
 	}
-	return &Server{
+	mut srv := &Server{
 		cfg:              cfg
 		logins:           logins
 		listener_context: ctx
 		verifier:         owned
 		overworld:        world.start(cfg.world_name, generator: cfg.generator)
 	}
+	if cfg.query_address != '' {
+		mut responder := query.listen(cfg.query_address, srv) or {
+			srv.close()
+			return err
+		}
+		srv.query_listener = responder
+		srv.loops.add(1)
+		spawn srv.serve_query(mut responder)
+	}
+	return srv
 }
 
 pub fn (s &Server) overworld() &world.Runtime {
@@ -185,7 +197,7 @@ fn (mut s Server) admit(cid u64, client network.Client, mut handlers sync.WaitGr
 		eprintln('vedrock: ${client.identity.display_name} did not spawn: ${err}')
 		return
 	}
-	if !s.claim_player(client.identity.uuid) {
+	if !s.claim_player(client.identity.uuid, client.identity.display_name) {
 		network.disconnect(mut conn, 'Already logged in.')
 		return
 	}
@@ -239,6 +251,9 @@ pub fn (mut s Server) close() {
 	if s.running.swap(0) == 0 {
 		return
 	}
+	if mut responder := s.query_listener {
+		responder.close()
+	}
 	for mut login in s.logins {
 		login.close()
 	}
@@ -286,7 +301,7 @@ fn (mut s Server) remove_conn(cid u64) {
 // claim_player marks a player as in or reports that it already is. Checking
 // and marking under one lock is what keeps two logins of one account arriving
 // together from both getting in.
-fn (mut s Server) claim_player(uuid string) bool {
+fn (mut s Server) claim_player(uuid string, name string) bool {
 	s.live_mutex.lock()
 	defer {
 		s.live_mutex.unlock()
@@ -294,7 +309,7 @@ fn (mut s Server) claim_player(uuid string) bool {
 	if uuid in s.online {
 		return false
 	}
-	s.online[uuid] = true
+	s.online[uuid] = name
 	return true
 }
 

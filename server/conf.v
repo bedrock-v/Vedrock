@@ -31,6 +31,7 @@ pub:
 	// Zero gives each connection a port the kernel picks. The default is the
 	// signalling port's number: signalling is TCP and this is UDP.
 	media_port u16 = 19132
+	query_address string
 	// world_name names the world players join.
 	world_name string = 'world'
 	// generator fills the chunks the world has never had. The default is a flat
