@@ -31,6 +31,11 @@ torches and repeaters update on world ticks. Players can toggle levers,
 press buttons and change repeater delays. `world.redstone_power` reads the
 strongest input at a position.
 
+Flint and steel lights fire and obsidian frames. Fire ages on scheduled
+ticks and can spread to adjacent fuel. Ignition and redstone can prime
+TNT. Its fuse lasts 80 ticks. Explosions affect loaded blocks and entities.
+Players can place held blocks and vehicles, and throw snowballs.
+
 Each world runs a single thread. That thread is the only one that touches the
 world's state and it reaches it through a `Tx` constructed on the thread itself.
 Nothing else gets a live world: callers queue work with `submit`, `call` or

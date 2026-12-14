@@ -46,8 +46,8 @@ mut:
 	board_revision    u64
 	displays          []string
 	inventory         []item.Stack = []item.Stack{len: window_start}
-	health f32 = 20
-	hurt_until i64
+	health            f32          = 20
+	hurt_until        i64
 	window            ?world.BlockPos
 	ender             &world.Container = &world.Container{ kind: 'ender_chest', slots: []item.Stack{len: 27} }
 	table             &world.Container = &world.Container{ kind: 'enchanting_table', slots: []item.Stack{len: 2} }
@@ -269,8 +269,8 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 		if data is types.UseItemOnEntityTransactionData {
 			pl.interact_mob(mut tx, data)
 		}
-		if data is types.UseItemTransactionData && data.action_type == .place {
-			pl.open_window(mut tx, data.position)
+		if data is types.UseItemTransactionData {
+			pl.use_item(mut tx, data.action_type, data.slot, data.position, data.face)
 		}
 		return
 	}
@@ -300,7 +300,7 @@ fn dispatch(mut tx world.Tx, mut pl Player, mut loader world.Loader, p protocol.
 	}
 	if p is packets.PlayerAuthInputPacket {
 		if use := p.item_use_transaction {
-			if use.action_type == .place { pl.open_window(mut tx, use.position) }
+			pl.use_item(mut tx, use.action_type, use.slot, use.position, use.face)
 		}
 		if request := p.item_stack_request {
 			pl.request(mut tx, request.client_request_id, request.actions)

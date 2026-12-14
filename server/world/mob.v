@@ -91,7 +91,18 @@ fn (mut m Mob) tick(mut tx Tx, current i64) {
 		if tx.entity(m.rider) == none { m.rider = 0 }
 		return
 	}
-	if m.kind.name in ['boat', 'minecart', 'tnt', 'snowball'] { return }
+	if m.kind.name == 'tnt' {
+		if m.age >= 80 {
+			tx.remove(m.id_) or { return }
+			tx.explode(m.position)
+		}
+		return
+	}
+	if m.kind.name == 'snowball' {
+		m.tick_snowball(mut tx)
+		return
+	}
+	if m.kind.name in ['boat', 'minecart'] { return }
 	if current % 20 == 0 {
 		mut nearest := f32(1e9)
 		mut victim := u64(0)

@@ -24,6 +24,10 @@ fn (mut tx Tx) notify_blocks(pos BlockPos) {
 				if math.abs(dx) + math.abs(dy) + math.abs(dz) > 2 { continue }
 				at := BlockPos{pos.x + dx, pos.y + dy, pos.z + dz}
 				id := at.id(tx)
+				if id < 0 { continue }
+				name := tx.world.blocks.state(u32(id)).name
+				if name == 'minecraft:fire' && pos == at { tx.schedule(at, id, 30) }
+				if name == 'minecraft:tnt' { tx.schedule(at, id, 1) }
 				d := device(id) or { continue }
 				if d.delay > 0 { tx.schedule(at, id, d.delay) }
 			}
@@ -42,6 +46,17 @@ fn (mut tx Tx) tick_blocks() {
 	for task in ready {
 		tx.world.block_ticks.delete(container_key(task.pos))
 		if task.pos.id(tx) != task.id { continue }
+		match tx.name_at(task.pos) {
+			'minecraft:fire' {
+				tx.tick_fire(task.pos, task.id)
+				continue
+			}
+			'minecraft:tnt' {
+				if is_powered(tx, task.pos.x, task.pos.y, task.pos.z) { tx.ignite(task.pos) }
+				continue
+			}
+			else {}
+		}
 		d := device(task.id) or { continue }
 		next := d.next_state(tx, task.pos) or { continue }
 		tx.set_block(task.pos, 0, u32(next)) or { continue }
